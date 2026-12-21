@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import { CONFIDENCE_FLOOR, initialScanState, LOCK_MS, scanReducer, type ScanEvent, type ScanState } from './machine'
+import { PresenceDetector, SAMPLE } from './presence'
+
+const run = (events: ScanEvent[], from: ScanState = initialScanState) => events.reduce(scanReducer, from)
+const frame = (present: boolean, steady: boolean, now: number): ScanEvent => ({ type: 'FRAME', present, steady, now })
+const ready = run([{ type: 'CAMERA_READY' }, { type: 'CALIBRATED' }])
+
+describe('scan machine', () => {
+  it('calibrates once the camera is ready, then watches', () => {
+    expect(run([{ type: 'CAMERA_READY' }]).phase).toBe('calibrating')
+    expect(ready.phase).toBe('detecting')
+  })
+
+  it('locks only after the item holds still for the lock time', () => {
+    let s = run([frame(true, true, 0)], ready)
+    expect(s.phase).toBe('locked')
+    s = run([frame(true, true, LOCK_MS / 2)], s)
+    expect(s.lockProgress).toBeCloseTo(0.5)
+    s = run([frame(true, false, LOCK_MS * 0.75)], s)
+    expect(s.lockProgress).toBe(0)
+    s = run([frame(true, true, 1000), frame(true, true, 1000 + LOCK_MS)], s)
+    expect(s.phase).toBe('classifying')
+  })
+
+  it('drops the lock when the item leaves', () => {
+    const s = run([frame(true, true, 0), frame(false, true, 100)], ready)
+    expect(s.phase).toBe('detecting')
+  })
+
+  const classifying = run([frame(true, true, 0), frame(true, true, LOCK_MS)], ready)
+
+  it('throws a confident verdict straight away', () => {
+    const s = run([{ type: 'CLASSIFIED', category: 'metal', confidence: 0.93 }], classifying)
+    expect(s.phase).toBe('throwing')
+    expect(s.verdict).toEqual({ category: 'metal', confidence: 0.93, source: 'model' })
+  })
+
+  it('asks the person when the model is unsure', () => {
+    const s = run([{ type: 'CLASSIFIED', category: 'glass', confidence: CONFIDENCE_FLOOR - 0.01 }], classifying)
+    expect(s.phase).toBe('needs-pick')
+    const picked = run([{ type: 'PICK', category: 'glass' }], s)
+    expect(picked.phase).toBe('throwing')
+    expect(picked.verdict?.source).toBe('person')
+  })
+
+  it('waits for the item to leave before the next scan', () => {
+    let s = run([{ type: 'CLASSIFIED', category: 'paper', confidence: 0.9 }, { type: 'SORT_DONE' }], classifying)
+    expect(s.phase).toBe('cooldown')
+    s = run([frame(true, true, 5000)], s)
+    expect(s.phase).toBe('cooldown')
+    s = run([frame(false, true, 5100)], s)
+    expect(s.phase).toBe('detecting')
+  })
+
+  it('sorts by hand without a camera and goes back to standby', () => {
+    let s = run([{ type: 'PICK', category: 'organic' }])
+    expect(s.phase).toBe('throwing')
+    s = run([{ type: 'SORT_DONE' }], s)
+    expect(s.phase).toBe('idle')
+  })
+
+  it('ignores picks while a throw is under way', () => {
+    const s = run([{ type: 'PICK', category: 'organic' }, { type: 'PICK', category: 'metal' }])
+    expect(s.verdict?.category).toBe('organic')
+  })
+})
+
+describe('presence detector', () => {
+  const flat = (v: number) => new Float32Array(SAMPLE * SAMPLE).fill(v)
+  const withItem = (bg: number, item: number, share: number) => {
+    const a = flat(bg)
+    a.fill(item, 0, Math.floor(a.length * share))
+    return a
+  }
+
+  it('calibrates, then sees an item that covers enough of the area', () => {
+    const d = new PresenceDetector({ calibrationFrames: 3 })
+    for (let i = 0; i < 3; i++) expect(d.push(flat(100))).toBeNull()
+    expect(d.push(flat(100))?.present).toBe(false)
+    expect(d.push(withItem(100, 200, 0.3))?.present).toBe(true)
+  })
+
+  it('ignores a global brightness change from auto-exposure', () => {
+    const d = new PresenceDetector({ calibrationFrames: 1 })
+    d.push(flat(100))
+    expect(d.push(flat(140))?.present).toBe(false)
+  })
+
+  it('reports motion between frames', () => {
+    const d = new PresenceDetector({ calibrationFrames: 1 })
+    d.push(flat(100))
+    d.push(withItem(100, 200, 0.3))
+    expect(d.push(withItem(100, 200, 0.3))?.steady).toBe(true)
+    expect(d.push(withItem(100, 200, 0.5))?.steady).toBe(false)
+  })
+})

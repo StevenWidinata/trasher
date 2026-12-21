@@ -1,0 +1,978 @@
+/* Trasher: a waste depot's scan booth. Graphite neutrals, the colour lives
+   in the trucks' signboards and the live camera feed. */
+
+:root {
+  --bg-deep: #0f0f10;
+  --bg: #141415;
+  --surface: #19191b;
+  --raised: #232325;
+  --raised-hover: #2a2a2d;
+  --hairline: rgb(237 237 237 / 0.08);
+  --hairline-strong: rgb(237 237 237 / 0.14);
+  --text: #ededed;
+  --text-2: #a1a1a6;
+  --text-3: #85858b;
+  --ok: #4cc38a;
+  --warn: #e0a84a;
+
+  --bezel: #1f2022;
+  --asphalt: #171819;
+
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-sign: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --topbar-h: 56px;
+  --panel-w: 320px;
+  /* Everything on the page that is not the TV screen, for sizing the TV. */
+  --chrome-h: 372px;
+
+  color-scheme: dark;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+p,
+ol,
+ul {
+  margin: 0;
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---------- Shell ---------- */
+
+.app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  height: var(--topbar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--hairline);
+}
+
+.wordmark {
+  margin: 0;
+  font-family: var(--font-sign);
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.topbar-meta {
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.topbar-meta .tabular {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+
+.stage {
+  flex: none;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 24px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, var(--tv-w)) var(--panel-w);
+  grid-template-areas: 'tv panel';
+  justify-content: center;
+  column-gap: 32px;
+  row-gap: 24px;
+  /* Widest the TV can be while the trucks still fit on screen. */
+  --tv-w: max(560px, calc((100dvh - var(--chrome-h)) * 16 / 9 + 28px));
+}
+
+/* ---------- Buttons and fields ---------- */
+
+.btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 0;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    transform 150ms var(--ease);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.btn-quiet {
+  background: var(--raised);
+  box-shadow:
+    inset 0 0 0 1px var(--hairline),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: var(--raised-hover);
+}
+
+.select {
+  height: 36px;
+  max-width: 220px;
+  padding: 0 32px 0 12px;
+  border-radius: 8px;
+  border: 0;
+  font-size: 14px;
+  background: var(--raised)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a1a1a6' stroke-width='1.5' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 10px center;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  background-color: var(--raised);
+  color: var(--text);
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+
+.select:hover {
+  background-color: var(--raised-hover);
+}
+
+/* ---------- TV monitor ---------- */
+
+.tv {
+  grid-area: tv;
+  align-self: start;
+  width: 100%;
+  padding: 14px 14px 0;
+  border-radius: 22px;
+  background: var(--bezel);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    inset 0 -2px 0 rgb(0 0 0 / 0.3),
+    0 24px 48px rgb(0 0 0 / 0.45);
+}
+
+.tv-screen {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #070708;
+  isolation: isolate;
+}
+
+.tv-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tv-video[data-mirrored] {
+  transform: scaleX(-1);
+}
+
+/* Glass: faint scanlines and the curve of a recessed tube. */
+.tv-scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.04),
+    inset 0 4px 24px rgb(0 0 0 / 0.7),
+    inset 0 0 80px rgb(0 0 0 / 0.35);
+}
+
+.reticle {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  height: 62%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  color: var(--text);
+  transition: color 200ms var(--ease);
+}
+
+.reticle-corner {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 0 solid currentColor;
+}
+
+.reticle-corner[data-c='tl'] {
+  top: 0;
+  left: 0;
+  border-top-width: 3px;
+  border-left-width: 3px;
+  border-top-left-radius: 6px;
+}
+
+.reticle-corner[data-c='tr'] {
+  top: 0;
+  right: 0;
+  border-top-width: 3px;
+  border-right-width: 3px;
+  border-top-right-radius: 6px;
+}
+
+.reticle-corner[data-c='bl'] {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 3px;
+  border-left-width: 3px;
+  border-bottom-left-radius: 6px;
+}
+
+.reticle-corner[data-c='br'] {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 3px;
+  border-right-width: 3px;
+  border-bottom-right-radius: 6px;
+}
+
+.reticle-progress {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: left center;
+  transition: transform 100ms linear;
+}
+
+.tv-screen[data-phase='detecting'] .reticle,
+.tv-screen[data-phase='calibrating'] .reticle {
+  color: rgb(237 237 237 / 0.7);
+}
+
+.hud {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  color: rgb(237 237 237 / 0.9);
+  background: rgb(10 10 11 / 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-tl {
+  top: 12px;
+  left: 12px;
+}
+
+.hud-tr {
+  top: 12px;
+  right: 12px;
+}
+
+.hud-bl {
+  bottom: 12px;
+  left: 12px;
+}
+
+.hud-muted {
+  color: var(--text-3);
+}
+
+.hud-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+
+.hud-dot[data-phase='idle'],
+.hud-dot[data-phase='calibrating'] {
+  background: #5a5a5e;
+}
+
+.hud-dot[data-phase='locked'],
+.hud-dot[data-phase='classifying'] {
+  background: var(--text);
+}
+
+.hud-dot[data-phase='needs-pick'] {
+  background: var(--warn);
+}
+
+.hud-dot[data-phase='throwing'],
+.hud-dot[data-phase='cooldown'] {
+  background: var(--ok);
+}
+
+.hud-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.tv-status {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgb(10 10 11 / 0.66);
+}
+
+.tv-status:empty {
+  display: none;
+}
+
+.tv-screen[data-phase='needs-pick'] .tv-status {
+  color: var(--bg);
+  background: var(--warn);
+}
+
+.tv-problem {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+  background: #0c0c0d;
+}
+
+.tv-problem h2 {
+  text-wrap: balance;
+  font-family: var(--font-sign);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.tv-problem p {
+  max-width: 44ch;
+  color: var(--text-2);
+}
+
+.tv-problem .btn {
+  margin-top: 8px;
+}
+
+.tv-panel {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.tv-lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3a3a3d;
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.5);
+  transition: background-color 300ms var(--ease);
+}
+
+.tv-lamp[data-on] {
+  background: var(--ok);
+}
+
+.tv-name {
+  font-family: var(--font-sign);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+
+.tv-controls {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Dispatch panel ---------- */
+
+.panel {
+  grid-area: panel;
+  min-height: 0;
+  /* Sized by the TV next to it, not by its own content. */
+  contain: size;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  /* On short screens the panel scrolls as one, so nothing is cut off. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.panel-heading {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--text-2);
+}
+
+.swatch {
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.swatch-sm {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.readout-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-sign);
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 1;
+}
+
+.readout-name .swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.readout-meta {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+
+.readout-empty {
+  font-family: var(--font-sign);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 40px;
+  color: var(--text-3);
+}
+
+.picker-note {
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-3);
+}
+
+.picker-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.picker-row {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+
+.picker-row:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+.picker-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.picker-name {
+  flex: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.picker-examples {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker[data-asking] .panel-heading {
+  color: var(--warn);
+}
+
+.picker[data-asking] .picker-row {
+  background: var(--raised);
+}
+
+.picker[data-asking] .picker-row:hover {
+  background: var(--raised-hover);
+}
+
+.session {
+  display: flex;
+  flex-direction: column;
+}
+
+.session-empty {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-3);
+}
+
+.session-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 -4px;
+}
+
+.session-row {
+  height: 48px;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.session-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--raised);
+}
+
+.session-thumb-empty {
+  display: block;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+.session-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Yard: the loading dock ---------- */
+
+/* Full width, so the trucks drive off the edges of the screen. */
+.yard {
+  flex: 1;
+  padding: 0 16px max(16px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  background: var(--asphalt);
+  border-top: 1px solid var(--hairline);
+}
+
+.dock {
+  display: grid;
+  justify-content: center;
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+.dock + .dock {
+  margin-top: 8px;
+}
+
+.bay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 4px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+
+/* Painted bay lines between the parking spots. */
+.bay + .bay::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 40px;
+  bottom: 52px;
+  width: 2px;
+  background: rgb(237 237 237 / 0.1);
+}
+
+.bay:hover:not(:disabled) {
+  background: rgb(237 237 237 / 0.035);
+}
+
+.bay:disabled {
+  cursor: default;
+}
+
+.bay:focus-visible {
+  outline-offset: -2px;
+}
+
+.yard[data-asking] .bay {
+  background: rgb(237 237 237 / 0.035);
+}
+
+.yard[data-asking] .bay:hover {
+  background: rgb(237 237 237 / 0.07);
+}
+
+.truck-mover {
+  position: relative;
+  width: min(100%, 232px);
+  will-change: transform;
+}
+
+.truck {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.truck-paint {
+  fill: var(--paint);
+  transition: fill 300ms var(--ease);
+}
+
+.truck-rib {
+  fill: var(--rib);
+  transition: fill 300ms var(--ease);
+}
+
+.truck-plate {
+  font-family: var(--font-sign);
+  font-weight: 800;
+  font-size: 21px;
+}
+
+.truck-fleet {
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+
+.bay-caption {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.bay-name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.bay-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Thrown item ---------- */
+
+.thrown {
+  position: fixed;
+  z-index: 50;
+  border-radius: 10px;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 3px var(--edge),
+    0 16px 32px rgb(0 0 0 / 0.5);
+  will-change: transform;
+}
+
+.thrown img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thrown-bag {
+  border-radius: 42% 48% 38% 46%;
+  background: #cfc9bd;
+  box-shadow:
+    inset -8px -10px 0 rgb(0 0 0 / 0.12),
+    0 0 0 3px var(--edge),
+    0 16px 32px rgb(0 0 0 / 0.5);
+}
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 1100px) {
+  :root {
+    --panel-w: 280px;
+  }
+
+  .stage {
+    column-gap: 24px;
+    padding: 24px;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'tv'
+      'panel';
+    padding: 12px 16px 16px;
+    row-gap: 16px;
+  }
+
+  /* Trucks right under the TV, the history after them. */
+  .app {
+    display: grid;
+    grid-template-areas: 'top' 'tv' 'yard' 'panel';
+  }
+
+  .topbar {
+    grid-area: top;
+  }
+
+  .stage {
+    display: contents;
+  }
+
+  .tv {
+    grid-area: tv;
+    margin: 12px 16px 16px;
+    width: auto;
+  }
+
+  .panel {
+    grid-area: panel;
+    margin: 16px;
+  }
+
+  .yard {
+    grid-area: yard;
+  }
+
+  .hud-bl {
+    display: none;
+  }
+
+  .tv {
+    padding: 10px 10px 0;
+    border-radius: 18px;
+  }
+
+  .tv-screen {
+    aspect-ratio: 4 / 3;
+  }
+
+  .tv-panel {
+    height: 52px;
+  }
+
+  .tv-name {
+    display: none;
+  }
+
+  .tv-controls {
+    margin-left: auto;
+    min-width: 0;
+  }
+
+  .select {
+    max-width: 160px;
+  }
+
+  .tv-status {
+    font-size: 14px;
+    white-space: normal;
+    width: max-content;
+  }
+
+  .reticle-corner {
+    width: 24px;
+    height: 24px;
+  }
+
+  .yard {
+    padding: 0 8px 12px;
+  }
+
+  .bay {
+    padding: 12px 4px 4px;
+  }
+
+  .bay + .bay::before {
+    top: 24px;
+    bottom: 44px;
+  }
+
+  .bay-name {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .bay-count {
+    font-size: 11px;
+  }
+
+  /* On phones the trucks are the picker: tap one to sort by hand. */
+  .picker {
+    display: none;
+  }
+
+  .panel {
+    contain: none;
+  }
+
+  .readout-name {
+    font-size: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+  }
+}
