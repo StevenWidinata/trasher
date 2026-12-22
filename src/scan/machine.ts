@@ -12,6 +12,7 @@ import type { CategoryId } from '../data/categories'
  * needs-pick  the model is unsure (or absent): the person picks the truck
  * throwing    the item is flying to its truck and the truck is on its run
  * cooldown    waiting for the item to leave the frame before the next scan
+ * correcting  the last sort went to the wrong truck: the person picks the right one
  */
 export type ScanPhase =
   | 'idle'
@@ -22,12 +23,18 @@ export type ScanPhase =
   | 'needs-pick'
   | 'throwing'
   | 'cooldown'
+  | 'correcting'
 
 export interface Verdict {
   category: CategoryId
   confidence: number | null
-  /** 'model' when classified automatically, 'person' when picked by hand. */
-  source: 'model' | 'person'
+  /**
+   * 'model' when classified automatically, 'person' when picked by hand,
+   * 'fix' when the last sort is moved to the right truck.
+   */
+  source: 'model' | 'person' | 'fix'
+  /** True when what you taught the station changed or settled its answer. */
+  assisted?: boolean
 }
 
 export interface ScanState {
@@ -37,7 +44,10 @@ export interface ScanState {
   /** 0..1 progress towards a lock. */
   lockProgress: number
   verdict: Verdict | null
-  /** Set when the current throw is a hand sort with no item in the frame: the phase to go back to. */
+  /**
+   * The phase to go back to after this throw or fix, when it is not the usual
+   * cooldown: a hand sort with no item in the frame, or a fix of the last sort.
+   */
   returnTo: ScanPhase | null
 }
 
@@ -47,9 +57,11 @@ export type ScanEvent =
   | { type: 'CALIBRATED' }
   | { type: 'RECALIBRATE' }
   | { type: 'FRAME'; present: boolean; steady: boolean; now: number }
-  | { type: 'CLASSIFIED'; category: CategoryId | null; confidence: number }
+  | { type: 'CLASSIFIED'; category: CategoryId | null; confidence: number; assisted?: boolean }
   | { type: 'PICK'; category: CategoryId }
   | { type: 'SORT_DONE' }
+  | { type: 'FIX_START' }
+  | { type: 'FIX_CANCEL' }
 
 /** How long an item must hold still before it is classified. */
 export const LOCK_MS = 700
@@ -72,12 +84,14 @@ export function scanReducer(state: ScanState, event: ScanEvent): ScanState {
       return state.phase === 'idle' ? reset('calibrating') : state
 
     case 'CAMERA_LOST':
-      // A throw in flight still finishes; everything else stops.
-      if (state.phase === 'throwing') return { ...state, returnTo: 'idle' }
+      // A throw in flight still finishes and a fix stays open; everything else stops.
+      if (state.phase === 'throwing' || state.phase === 'correcting') return { ...state, returnTo: 'idle' }
       return reset('idle')
 
     case 'RECALIBRATE':
-      return state.phase === 'throwing' || state.phase === 'idle' ? state : reset('calibrating')
+      return state.phase === 'throwing' || state.phase === 'idle' || state.phase === 'correcting'
+        ? state
+        : reset('calibrating')
 
     case 'CALIBRATED':
       return state.phase === 'calibrating' ? reset('detecting') : state
@@ -107,16 +121,17 @@ export function scanReducer(state: ScanState, event: ScanEvent): ScanState {
     case 'CLASSIFIED': {
       if (state.phase !== 'classifying') return state
       if (event.category && event.confidence >= CONFIDENCE_FLOOR) {
-        return {
-          ...state,
-          phase: 'throwing',
-          verdict: { category: event.category, confidence: event.confidence, source: 'model' },
-        }
+        const verdict: Verdict = { category: event.category, confidence: event.confidence, source: 'model' }
+        if (event.assisted) verdict.assisted = true
+        return { ...state, phase: 'throwing', verdict }
       }
       return { ...state, phase: 'needs-pick', verdict: null }
     }
 
     case 'PICK': {
+      if (state.phase === 'correcting') {
+        return { ...state, phase: 'throwing', verdict: { category: event.category, confidence: null, source: 'fix' } }
+      }
       const verdict: Verdict = { category: event.category, confidence: null, source: 'person' }
       if (state.phase === 'needs-pick' || state.phase === 'locked' || state.phase === 'classifying') {
         return { ...state, phase: 'throwing', verdict, returnTo: null }
@@ -134,10 +149,21 @@ export function scanReducer(state: ScanState, event: ScanEvent): ScanState {
       if (state.returnTo) return reset(state.returnTo)
       return { ...reset('cooldown'), verdict: state.verdict }
     }
+
+    case 'FIX_START':
+      return canFix(state.phase) ? { ...reset('correcting'), returnTo: state.phase } : state
+
+    case 'FIX_CANCEL':
+      return state.phase === 'correcting' ? reset(state.returnTo ?? 'detecting') : state
   }
 }
 
 /** Sorting is possible by hand only when no throw is under way. */
 export function canPick(phase: ScanPhase): boolean {
   return phase !== 'throwing' && phase !== 'cooldown'
+}
+
+/** The last sort can be fixed once its throw is over and no other item is waiting. */
+export function canFix(phase: ScanPhase): boolean {
+  return phase === 'cooldown' || phase === 'detecting' || phase === 'calibrating' || phase === 'idle'
 }

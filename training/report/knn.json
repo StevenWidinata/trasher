@@ -1,0 +1,131 @@
+{
+  "k": 5,
+  "temp": 0.01,
+  "similarity": {
+    "same_item": {
+      "p1": 0.595,
+      "p5": 0.887,
+      "p25": 0.986,
+      "p50": 0.995,
+      "p75": 0.998,
+      "p95": 0.999,
+      "p99": 1.0
+    },
+    "same_truck": {
+      "p1": -0.081,
+      "p5": 0.282,
+      "p25": 0.706,
+      "p50": 0.831,
+      "p75": 0.936,
+      "p95": 0.983,
+      "p99": 0.994
+    },
+    "different_truck": {
+      "p1": -0.234,
+      "p5": -0.178,
+      "p25": -0.105,
+      "p50": -0.062,
+      "p75": -0.017,
+      "p95": 0.059,
+      "p99": 0.438
+    }
+  },
+  "blend": [
+    {
+      "lo": 0.95,
+      "hi": 0.98,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.9693,
+      "accuracy_after": 0.9377,
+      "fixed": 21,
+      "broken": 118,
+      "corrected_items_right_next_time": 0.613,
+      "corrected_items_right_before": 0.444,
+      "sorted_without_asking": 0.9416
+    },
+    {
+      "lo": 0.96,
+      "hi": 0.985,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.9693,
+      "accuracy_after": 0.9648,
+      "fixed": 19,
+      "broken": 33,
+      "corrected_items_right_next_time": 0.597,
+      "corrected_items_right_before": 0.444,
+      "sorted_without_asking": 0.9651
+    },
+    {
+      "lo": 0.97,
+      "hi": 0.99,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.9693,
+      "accuracy_after": 0.9723,
+      "fixed": 16,
+      "broken": 7,
+      "corrected_items_right_next_time": 0.573,
+      "corrected_items_right_before": 0.444,
+      "sorted_without_asking": 0.9811
+    },
+    {
+      "lo": 0.975,
+      "hi": 0.99,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.9693,
+      "accuracy_after": 0.9739,
+      "fixed": 16,
+      "broken": 2,
+      "corrected_items_right_next_time": 0.573,
+      "corrected_items_right_before": 0.444,
+      "sorted_without_asking": 0.9811
+    },
+    {
+      "lo": 0.98,
+      "hi": 0.99,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.9693,
+      "accuracy_after": 0.9742,
+      "fixed": 15,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.565,
+      "corrected_items_right_before": 0.444,
+      "sorted_without_asking": 0.9827
+    },
+    {
+      "lo": 0.98,
+      "hi": 0.995,
+      "alpha_max": 0.9,
+      "accuracy_before": 0.9693,
+      "accuracy_after": 0.9739,
+      "fixed": 14,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.556,
+      "corrected_items_right_before": 0.444,
+      "sorted_without_asking": 0.983
+    },
+    {
+      "lo": 0.985,
+      "hi": 0.995,
+      "alpha_max": 0.9,
+      "accuracy_before": 0.9693,
+      "accuracy_after": 0.9739,
+      "fixed": 14,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.556,
+      "corrected_items_right_before": 0.444,
+      "sorted_without_asking": 0.9827
+    },
+    {
+      "lo": 0.99,
+      "hi": 0.997,
+      "alpha_max": 0.9,
+      "accuracy_before": 0.9693,
+      "accuracy_after": 0.9713,
+      "fixed": 6,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.492,
+      "corrected_items_right_before": 0.444,
+      "sorted_without_asking": 0.9834
+    }
+  ]
+}

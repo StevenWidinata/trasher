@@ -1,24 +1,58 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from 'react'
 import type { CategoryId } from '../data/categories'
-import type { Classifier } from './classifier'
+import type { Classification, Classifier } from './classifier'
 import { reticleInVideo } from './geometry'
 import { initialScanState, scanReducer, type ScanState } from './machine'
 import { PresenceDetector, SAMPLE } from './presence'
 
 /** Frames per second the scan area is sampled at. */
 const SAMPLE_FPS = 10
-/** Size of the item snapshot used for the throw and the history. */
+/** Size of the item snapshot the model sees and the throw shows. */
 const SNAPSHOT = 224
+/** Size of the photo kept in the history. */
+const THUMB = 96
+
+export interface ScannedItem {
+  /** Tells one item from the next. */
+  seq: number
+  /** The snapshot, as a JPEG data URL. */
+  image: string
+  /** A small copy for the history. */
+  thumb: string
+  /** The snapshot itself, to look at again if the station had not yet (model still loading). */
+  canvas: HTMLCanvasElement
+  /** What the station made of it, once it has looked. */
+  result: Classification | null
+}
 
 export interface Scanner {
   state: ScanState
   /** Measured sampling rate, for the HUD. */
   fps: number
-  /** Snapshot of the item that is being sorted, as a data URL. */
-  itemImage: string | null
+  /** The item that is being sorted; null for a hand sort with nothing in the frame. */
+  item: ScannedItem | null
+  /** The latest item, read at the moment it is called (the classification may land mid-throw). */
+  getItem: () => ScannedItem | null
   pick: (category: CategoryId) => void
   sortDone: () => void
   recalibrate: () => void
+  /** Start moving the last sort to another truck. */
+  startFix: () => void
+  cancelFix: () => void
+}
+
+function snapshot(canvas: HTMLCanvasElement, seq: number): ScannedItem {
+  const small = document.createElement('canvas')
+  small.width = THUMB
+  small.height = THUMB
+  small.getContext('2d')?.drawImage(canvas, 0, 0, THUMB, THUMB)
+  return {
+    seq,
+    image: canvas.toDataURL('image/jpeg', 0.82),
+    thumb: small.toDataURL('image/jpeg', 0.8),
+    canvas,
+    result: null,
+  }
 }
 
 export function useScanner(
@@ -29,7 +63,13 @@ export function useScanner(
 ): Scanner {
   const [state, dispatch] = useReducer(scanReducer, initialScanState)
   const [fps, setFps] = useState(0)
-  const [itemImage, setItemImage] = useState<string | null>(null)
+  const [item, setItemState] = useState<ScannedItem | null>(null)
+  const itemRef = useRef<ScannedItem | null>(null)
+  const seq = useRef(0)
+  const setItem = useCallback((next: ScannedItem | null) => {
+    itemRef.current = next
+    setItemState(next)
+  }, [])
 
   const detector = useRef(new PresenceDetector())
   const phaseRef = useRef(state.phase)
@@ -116,28 +156,37 @@ export function useScanner(
       dispatch({ type: 'CLASSIFIED', category: null, confidence: 0 })
       return
     }
-    setItemImage(canvas.toDataURL('image/jpeg', 0.82))
+    const snap = snapshot(canvas, ++seq.current)
+    setItem(snap)
     classifier.classify(canvas).then(
-      (r) => !cancelled && dispatch({ type: 'CLASSIFIED', category: r.category, confidence: r.confidence }),
+      (r) => {
+        // Keep the result even if the person picked a truck first: the pick then teaches the station.
+        if (itemRef.current?.seq === snap.seq) setItem({ ...itemRef.current, result: r })
+        if (!cancelled) {
+          dispatch({ type: 'CLASSIFIED', category: r.category, confidence: r.confidence, assisted: r.assisted })
+        }
+      },
       () => !cancelled && dispatch({ type: 'CLASSIFIED', category: null, confidence: 0 }),
     )
     return () => {
       cancelled = true
     }
-  }, [state.phase, grab, classifier])
+  }, [state.phase, grab, classifier, setItem])
 
   const pick = useCallback(
     (category: CategoryId) => {
-      // A hand sort with nothing locked has no item photo.
       const phase = phaseRef.current
-      if (phase !== 'needs-pick' && phase !== 'locked' && phase !== 'classifying') setItemImage(null)
       if (phase === 'locked') {
+        // Picked before the station looked: keep a photo, there is no classification.
         const canvas = document.createElement('canvas')
-        if (grab(canvas, SNAPSHOT)) setItemImage(canvas.toDataURL('image/jpeg', 0.82))
+        setItem(grab(canvas, SNAPSHOT) ? snapshot(canvas, ++seq.current) : null)
+      } else if (phase !== 'needs-pick' && phase !== 'classifying' && phase !== 'correcting') {
+        // A hand sort with nothing locked has no item photo.
+        setItem(null)
       }
       dispatch({ type: 'PICK', category })
     },
-    [grab],
+    [grab, setItem],
   )
 
   const sortDone = useCallback(() => dispatch({ type: 'SORT_DONE' }), [])
@@ -147,5 +196,9 @@ export function useScanner(
     dispatch({ type: 'RECALIBRATE' })
   }, [])
 
-  return { state, fps, itemImage, pick, sortDone, recalibrate }
+  const getItem = useCallback(() => itemRef.current, [])
+  const startFix = useCallback(() => dispatch({ type: 'FIX_START' }), [])
+  const cancelFix = useCallback(() => dispatch({ type: 'FIX_CANCEL' }), [])
+
+  return { state, fps, item, getItem, pick, sortDone, recalibrate, startFix, cancelFix }
 }

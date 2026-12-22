@@ -7,8 +7,12 @@ export interface Classification {
   confidence: number
   /** Probability per truck, when a model ran. */
   scores?: Record<CategoryId, number>
-  /** L2-normalised image features, for learning from corrections later. */
+  /** L2-normalised image features, for learning from corrections. */
   embedding?: Float32Array
+  /** True when what you taught the station changed the outcome. */
+  assisted?: boolean
+  /** The model's own answer, before what you taught it, when that was applied. */
+  model?: { category: CategoryId; confidence: number }
 }
 
 export interface Classifier {

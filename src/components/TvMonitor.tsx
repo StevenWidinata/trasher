@@ -48,6 +48,7 @@ const CAMERA_PROBLEMS: Partial<Record<CameraState['status'], { title: string; bo
 }
 
 function statusLine(scan: ScanState, cameraReady: boolean, modelReady: boolean): string {
+  if (scan.phase === 'correcting') return 'Tap the truck the last item belongs in'
   if (!cameraReady) return 'Waiting for the camera…'
   switch (scan.phase) {
     case 'idle':
@@ -63,7 +64,8 @@ function statusLine(scan: ScanState, cameraReady: boolean, modelReady: boolean):
     case 'needs-pick':
       return modelReady ? 'Not sure what this is. Pick its truck' : 'Pick the truck for this item'
     case 'throwing':
-      return scan.verdict ? `Into the ${CATEGORY_BY_ID[scan.verdict.category].name.toLowerCase()} truck` : 'Sorting'
+      if (!scan.verdict) return 'Sorting'
+      return `${scan.verdict.source === 'fix' ? 'Moving it to' : 'Into'} the ${CATEGORY_BY_ID[scan.verdict.category].name.toLowerCase()} truck`
     case 'cooldown':
       return 'Take the item away to scan the next one'
   }
@@ -78,6 +80,7 @@ const PHASE_LABEL: Record<ScanState['phase'], string> = {
   'needs-pick': 'Unsure',
   throwing: 'Sorting',
   cooldown: 'Clear the area',
+  correcting: 'Fixing',
 }
 
 export function TvMonitor({ camera, scan, fps, model, videoRef, reticleRef, onRecalibrate }: TvMonitorProps) {
@@ -143,7 +146,11 @@ export function TvMonitor({ camera, scan, fps, model, videoRef, reticleRef, onRe
                 <span className="hud-swatch" style={{ background: verdict.color }} />
                 {verdict.name}
                 <span className="hud-muted">
-                  {scan.verdict.confidence === null ? 'by hand' : `${Math.round(scan.verdict.confidence * 100)}%`}
+                  {scan.verdict.source === 'fix'
+                    ? 'moved'
+                    : scan.verdict.confidence === null
+                      ? 'by hand'
+                      : `${Math.round(scan.verdict.confidence * 100)}%${scan.verdict.assisted ? ' · your lessons' : ''}`}
                 </span>
               </div>
             )}

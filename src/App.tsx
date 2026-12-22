@@ -1,18 +1,31 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useCamera } from './camera/useCamera'
-import { DispatchPanel, type SortRecord } from './components/DispatchPanel'
+import { DispatchPanel } from './components/DispatchPanel'
+import { HistoryDrawer } from './components/HistoryDrawer'
 import { TvMonitor } from './components/TvMonitor'
 import { Yard, type YardHandle } from './components/Yard'
 import { CATEGORY_BY_ID, EMPTY_COUNTS, type CategoryId, type Counts } from './data/categories'
+import { HistoryStore } from './history/store'
+import type { ScanRecord } from './history/types'
+import { LearningClassifier } from './learn/learning'
 import { throwItem } from './lib/throwItem'
 import { useMediaQuery } from './lib/useMediaQuery'
-import { OnnxClassifier } from './scan/classifier'
-import { canPick } from './scan/machine'
+import { OnnxClassifier, type Classification } from './scan/classifier'
+import { canFix, canPick } from './scan/machine'
 import { useScanner } from './scan/useScanner'
 
-// Starts downloading the model as soon as the app loads.
-const classifier = new OnnxClassifier()
-const LOG_LIMIT = 30
+// Starts downloading the model and reading the saved history as soon as the app loads.
+const model = new OnnxClassifier()
+const history = new HistoryStore()
+const classifier = new LearningClassifier(model, () => history.getSnapshot().examples)
+const SESSION_LIMIT = 30
+const sessionStart = Date.now()
+
+/** A square the size of a thrown item, sitting on a truck's hopper. */
+function aboveHopper(hopper: DOMRect): DOMRect {
+  const size = 64
+  return new DOMRect(hopper.left + hopper.width / 2 - size / 2, hopper.top - size, size, size)
+}
 
 export default function App() {
   const camera = useCamera()
@@ -22,14 +35,26 @@ export default function App() {
   const cameraReady = camera.status === 'ready' && camera.stream !== null
   const scanner = useScanner(videoRef, cameraReady, camera.mirrored, classifier)
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const model = useSyncExternalStore(classifier.subscribe, classifier.getStatus)
+  const modelStatus = useSyncExternalStore(model.subscribe, model.getStatus)
+  const saved = useSyncExternalStore(history.subscribe, history.getSnapshot)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyOpenedAt, setHistoryOpenedAt] = useState(sessionStart)
 
-  const [counts, setCounts] = useState<Counts>(EMPTY_COUNTS)
-  const [log, setLog] = useState<SortRecord[]>([])
   const throwing = useRef(false)
-  const nextId = useRef(1)
+  /** The record being moved to another truck. */
+  const fixing = useRef<ScanRecord | null>(null)
+  const [fixFrom, setFixFrom] = useState<CategoryId | null>(null)
 
-  const { state, itemImage, sortDone } = scanner
+  const { state, getItem, sortDone, pick, startFix: openFix, cancelFix: closeFix } = scanner
+
+  // This visit's sorts: the trucks' counters and the panel's list.
+  const session = useMemo(() => saved.scans.filter((s) => s.at >= sessionStart), [saved.scans])
+  const counts = useMemo(() => {
+    const c: Counts = { ...EMPTY_COUNTS }
+    for (const s of session) c[s.final]++
+    return c
+  }, [session])
+  const last = session[0] ?? null
 
   // Run the throw and the truck's trip whenever the machine starts sorting.
   useEffect(() => {
@@ -37,15 +62,55 @@ export default function App() {
     throwing.current = true
     const verdict = state.verdict
     const category = CATEGORY_BY_ID[verdict.category]
-    const image = state.returnTo === null ? itemImage : null
+    const yard = yardRef.current
+    const to = yard?.hopperRect(verdict.category)
+    let from: DOMRect | null | undefined
+    let image: string | null
+    let record: () => void
 
-    const screen = videoRef.current?.parentElement?.getBoundingClientRect()
-    const from =
-      reticleRef.current?.getBoundingClientRect() ??
-      (screen
-        ? new DOMRect(screen.left + screen.width / 2 - 56, screen.top + screen.height / 2 - 56, 112, 112)
-        : null)
-    const to = yardRef.current?.hopperRect(verdict.category)
+    if (verdict.source === 'fix') {
+      // Out of the wrong truck, into the right one.
+      const target = fixing.current
+      const hopper = target && yard?.hopperRect(target.final)
+      from = hopper ? aboveHopper(hopper) : null
+      image = target?.thumb ?? null
+      if (target) history.relabel(target.id, verdict.category)
+      record = () => {
+        fixing.current = null
+        setFixFrom(null)
+      }
+    } else {
+      const handSortNoItem = state.returnTo !== null
+      image = handSortNoItem ? null : (getItem()?.image ?? null)
+      const screen = videoRef.current?.parentElement?.getBoundingClientRect()
+      from =
+        reticleRef.current?.getBoundingClientRect() ??
+        (screen
+          ? new DOMRect(screen.left + screen.width / 2 - 56, screen.top + screen.height / 2 - 56, 112, 112)
+          : null)
+      // Saved once the truck is back: a classification still running when the person picked has landed by then.
+      record = () => {
+        const item = handSortNoItem ? null : getItem()
+        const at = Date.now()
+        const save = (result: Classification | null | undefined) =>
+          history.add({
+            at,
+            final: verdict.category,
+            source: verdict.source === 'model' ? 'model' : 'person',
+            guess: result?.category ?? null,
+            confidence: result?.category ? result.confidence : null,
+            assisted: verdict.source === 'model' && Boolean(result?.assisted),
+            thumb: item?.thumb ?? null,
+            embedding: result?.embedding ?? null,
+          })
+        if (item && !item.result?.embedding && model.ready) {
+          // Picked before the model looked (or while it was loading): look now, so the pick can teach it.
+          model.classify(item.canvas).then(save, () => save(item.result))
+        } else {
+          save(item?.result)
+        }
+      }
+    }
 
     const flight =
       from && to ? throwItem({ from, to, image, color: category.color, reduced }) : Promise.resolve()
@@ -53,20 +118,53 @@ export default function App() {
     flight
       .then(() => yardRef.current?.run(verdict.category))
       .finally(() => {
-        setLog((l) =>
-          [
-            { id: nextId.current++, category: verdict.category, confidence: verdict.confidence, image, at: new Date() },
-            ...l,
-          ].slice(0, LOG_LIMIT),
-        )
+        record()
         throwing.current = false
         sortDone()
       })
-  }, [state.phase, state.verdict, state.returnTo, itemImage, reduced, sortDone])
+  }, [state.phase, state.verdict, state.returnTo, getItem, reduced, sortDone])
 
-  const onCount = useCallback((id: CategoryId) => setCounts((c) => ({ ...c, [id]: c[id] + 1 })), [])
+  const fixable = last !== null && canFix(state.phase)
 
-  const total = Object.values(counts).reduce((a, b) => a + b, 0)
+  const startFix = useCallback(() => {
+    if (!last) return
+    fixing.current = last
+    setFixFrom(last.final)
+    openFix()
+  }, [last, openFix])
+
+  const cancelFix = useCallback(() => {
+    fixing.current = null
+    setFixFrom(null)
+    closeFix()
+  }, [closeFix])
+
+  // Escape backs out of a fix (unless it is closing the history drawer).
+  useEffect(() => {
+    if (state.phase !== 'correcting') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) cancelFix()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [state.phase, cancelFix])
+
+  // A fix that ends without a pick (camera lost, then cancelled) leaves nothing behind.
+  useEffect(() => {
+    if (state.phase !== 'correcting' && state.phase !== 'throwing' && fixing.current) {
+      fixing.current = null
+      setFixFrom(null)
+    }
+  }, [state.phase])
+
+  const onPick = useCallback(
+    (id: CategoryId) => {
+      if (state.phase === 'correcting' && id === fixing.current?.final) return cancelFix()
+      pick(id)
+    },
+    [state.phase, pick, cancelFix],
+  )
+
   const pickable = canPick(state.phase)
 
   return (
@@ -75,9 +173,22 @@ export default function App() {
         <h1 className="wordmark" translate="no">
           Trasher
         </h1>
-        <p className="topbar-meta">
-          <span className="tabular">{total}</span> sorted
-        </p>
+        <div className="topbar-right">
+          <p className="topbar-meta">
+            <span className="tabular">{session.length}</span> sorted
+          </p>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => {
+              setHistoryOpenedAt(Date.now())
+              setHistoryOpen(true)
+            }}
+            aria-haspopup="dialog"
+          >
+            History
+          </button>
+        </div>
       </header>
 
       <main className="stage">
@@ -85,20 +196,40 @@ export default function App() {
           camera={camera}
           scan={state}
           fps={scanner.fps}
-          model={model}
+          model={modelStatus}
           videoRef={videoRef}
           reticleRef={reticleRef}
           onRecalibrate={scanner.recalibrate}
         />
-        <DispatchPanel scan={state} log={log} model={model} onPick={scanner.pick} />
+        <DispatchPanel
+          scan={state}
+          last={last}
+          session={session.slice(0, SESSION_LIMIT)}
+          model={modelStatus}
+          fixable={fixable}
+          fixFrom={fixFrom}
+          onPick={onPick}
+          onFix={startFix}
+          onCancelFix={cancelFix}
+        />
       </main>
       <Yard
         ref={yardRef}
         counts={counts}
-        onCount={onCount}
-        onPick={scanner.pick}
+        onPick={onPick}
         pickable={pickable}
-        asking={state.phase === 'needs-pick'}
+        asking={state.phase === 'needs-pick' || state.phase === 'correcting'}
+        fixFrom={fixFrom}
+      />
+      <HistoryDrawer
+        open={historyOpen}
+        openedAt={historyOpenedAt}
+        onClose={() => setHistoryOpen(false)}
+        history={saved}
+        onRelabel={(id, label) => history.relabel(id, label)}
+        onClearScans={() => history.clearScans()}
+        onClearLessons={() => history.clearExamples()}
+        onExport={() => import('./history/csv').then((m) => m.downloadCsv(history.getSnapshot().scans))}
       />
     </div>
   )

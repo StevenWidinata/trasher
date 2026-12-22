@@ -10,7 +10,7 @@ gsap.registerPlugin(useGSAP)
 export interface YardHandle {
   /** Screen rectangle of a truck's hopper opening, the throw target. */
   hopperRect(id: CategoryId): DOMRect | null
-  /** Count the item, then send the truck on its run: off, repaint, back. */
+  /** Send the truck on its run: off, repaint, back. */
   run(id: CategoryId): Promise<void>
 }
 
@@ -21,14 +21,15 @@ const FIRST_PAINTS = Object.fromEntries(
 interface YardProps {
   ref?: Ref<YardHandle>
   counts: Counts
-  onCount: (id: CategoryId) => void
   /** Tapping a truck sorts the current item into it. */
   onPick: (id: CategoryId) => void
   pickable: boolean
   asking: boolean
+  /** While fixing the last sort: the truck it went into by mistake. */
+  fixFrom: CategoryId | null
 }
 
-export function Yard({ ref, counts, onCount, onPick, pickable, asking }: YardProps) {
+export function Yard({ ref, counts, onPick, pickable, asking, fixFrom }: YardProps) {
   const root = useRef<HTMLDivElement>(null)
   const movers = useRef<Partial<Record<CategoryId, HTMLDivElement>>>({})
   const [paints, setPaints] = useState<Counts>(FIRST_PAINTS)
@@ -43,7 +44,6 @@ export function Yard({ ref, counts, onCount, onPick, pickable, asking }: YardPro
   const run = contextSafe((id: CategoryId): Promise<void> => {
     const mover = movers.current[id]
     const yard = root.current
-    onCount(id)
     if (!mover || !yard) return Promise.resolve()
 
     if (reduced) {
@@ -117,8 +117,13 @@ export function Yard({ ref, counts, onCount, onPick, pickable, asking }: YardPro
               className="bay"
               key={c.id}
               onClick={() => onPick(c.id)}
-              disabled={!pickable}
-              aria-label={`Sort into the ${c.name.toLowerCase()} truck, ${counts[c.id]} sorted`}
+              disabled={!pickable || fixFrom === c.id}
+              aria-label={
+                fixFrom
+                  ? `Move the last item to the ${c.name.toLowerCase()} truck`
+                  : `Sort into the ${c.name.toLowerCase()} truck, ${counts[c.id]} sorted`
+              }
+              data-fix-from={fixFrom === c.id || undefined}
             >
               <div
                 className="truck-mover"
@@ -130,7 +135,9 @@ export function Yard({ ref, counts, onCount, onPick, pickable, asking }: YardPro
               </div>
               <div className="bay-caption">
                 <span className="bay-name">{c.name}</span>
-                <span className="bay-count">{away === c.id ? 'On a run' : `${counts[c.id]} sorted`}</span>
+                <span className="bay-count">
+                  {away === c.id ? 'On a run' : fixFrom === c.id ? 'Sorted here' : `${counts[c.id]} sorted`}
+                </span>
               </div>
             </button>
           ))}

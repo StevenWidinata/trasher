@@ -1,43 +1,73 @@
 import { CATEGORIES, CATEGORY_BY_ID, type CategoryId } from '../data/categories'
+import { describeSort } from '../history/describe'
+import type { ScanRecord } from '../history/types'
 import type { ModelStatus } from '../scan/classifier'
 import { canPick, type ScanState } from '../scan/machine'
 
-export interface SortRecord {
-  id: number
-  category: CategoryId
-  confidence: number | null
-  image: string | null
-  at: Date
-}
-
 interface DispatchPanelProps {
   scan: ScanState
-  log: SortRecord[]
+  /** The latest sort of this visit. */
+  last: ScanRecord | null
+  /** This visit's sorts, newest first. */
+  session: readonly ScanRecord[]
   model: ModelStatus
+  /** The last sort can be moved to another truck now. */
+  fixable: boolean
+  /** While fixing: the truck the last item went into by mistake. */
+  fixFrom: CategoryId | null
   onPick: (id: CategoryId) => void
+  onFix: () => void
+  onCancelFix: () => void
 }
 
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
-export function DispatchPanel({ scan, log, model, onPick }: DispatchPanelProps) {
+export function DispatchPanel({
+  scan,
+  last,
+  session,
+  model,
+  fixable,
+  fixFrom,
+  onPick,
+  onFix,
+  onCancelFix,
+}: DispatchPanelProps) {
+  // Waiting for the person to tap the right truck (not the throw that follows).
+  const fixing = scan.phase === 'correcting'
   const asking = scan.phase === 'needs-pick'
   const enabled = canPick(scan.phase)
-  const last = log[0]
 
   return (
     <aside className="panel" aria-label="Dispatch">
-      <div className="readout">
-        <h2 className="panel-heading">Last sort</h2>
+      <div className="readout" data-fixing={fixing || undefined}>
+        <h2 className="panel-heading">{fixing ? 'Move the last item' : 'Last sort'}</h2>
         {last ? (
-          <>
-            <p className="readout-name">
-              <span className="swatch" style={{ background: CATEGORY_BY_ID[last.category].color }} />
-              {CATEGORY_BY_ID[last.category].name}
-            </p>
-            <p className="readout-meta">
-              {last.confidence === null ? 'Sorted by hand' : `${Math.round(last.confidence * 100)}% sure`}
-            </p>
-          </>
+          <div className="readout-body">
+            {last.thumb ? (
+              <img src={last.thumb} alt="" width={56} height={56} className="readout-thumb" />
+            ) : (
+              <span className="readout-thumb readout-thumb-empty" />
+            )}
+            <div className="readout-text">
+              <p className="readout-name">
+                <span className="swatch" style={{ background: CATEGORY_BY_ID[last.final].color }} />
+                {CATEGORY_BY_ID[last.final].name}
+              </p>
+              <p className="readout-meta">
+                {fixing ? 'Tap the truck it belongs in' : describeSort(last)}
+              </p>
+            </div>
+            {/* One button for both, so keyboard focus stays put when it switches. */}
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm readout-fix"
+              onClick={fixing ? onCancelFix : onFix}
+              disabled={!fixing && !fixable}
+            >
+              {fixing ? 'Cancel' : 'Wrong truck?'}
+            </button>
+          </div>
         ) : (
           <p className="readout-empty">Nothing sorted yet</p>
         )}
@@ -51,9 +81,9 @@ export function DispatchPanel({ scan, log, model, onPick }: DispatchPanelProps) 
         </p>
       )}
 
-      <div className="picker" data-asking={asking || undefined}>
+      <div className="picker" data-asking={asking || fixing || undefined}>
         <h2 className="panel-heading" id="picker-heading">
-          {asking ? 'Pick the truck for this item' : 'Sort by hand'}
+          {fixing ? 'Pick the right truck' : asking ? 'Pick the truck for this item' : 'Sort by hand'}
         </h2>
         <ul className="picker-list" aria-labelledby="picker-heading">
           {CATEGORIES.map((c) => (
@@ -62,7 +92,7 @@ export function DispatchPanel({ scan, log, model, onPick }: DispatchPanelProps) 
                 type="button"
                 className="picker-row"
                 onClick={() => onPick(c.id)}
-                disabled={!enabled}
+                disabled={!enabled || fixFrom === c.id}
               >
                 <span className="swatch" style={{ background: c.color }} />
                 <span className="picker-name">{c.name}</span>
@@ -75,25 +105,27 @@ export function DispatchPanel({ scan, log, model, onPick }: DispatchPanelProps) 
 
       <div className="session">
         <h2 className="panel-heading">This session</h2>
-        {log.length === 0 ? (
+        {session.length === 0 ? (
           <p className="session-empty">Sorted items show up here with their photo.</p>
         ) : (
           <ol className="session-list">
-            {log.map((r) => {
-              const c = CATEGORY_BY_ID[r.category]
+            {session.map((r) => {
+              const c = CATEGORY_BY_ID[r.final]
+              const at = new Date(r.at)
               return (
                 <li key={r.id} className="session-row">
-                  {r.image ? (
-                    <img src={r.image} alt="" width={36} height={36} className="session-thumb" />
+                  {r.thumb ? (
+                    <img src={r.thumb} alt="" width={36} height={36} className="session-thumb" />
                   ) : (
                     <span className="session-thumb session-thumb-empty" />
                   )}
                   <span className="session-name">
                     <span className="swatch swatch-sm" style={{ background: c.color }} />
                     {c.name}
+                    {r.source === 'corrected' && <span className="session-tag">moved</span>}
                   </span>
-                  <time className="session-time" dateTime={r.at.toISOString()}>
-                    {time.format(r.at)}
+                  <time className="session-time" dateTime={at.toISOString()}>
+                    {time.format(at)}
                   </time>
                 </li>
               )

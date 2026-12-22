@@ -5,6 +5,7 @@ import { PresenceDetector, SAMPLE } from './presence'
 const run = (events: ScanEvent[], from: ScanState = initialScanState) => events.reduce(scanReducer, from)
 const frame = (present: boolean, steady: boolean, now: number): ScanEvent => ({ type: 'FRAME', present, steady, now })
 const ready = run([{ type: 'CAMERA_READY' }, { type: 'CALIBRATED' }])
+const classifying = run([frame(true, true, 0), frame(true, true, LOCK_MS)], ready)
 
 describe('scan machine', () => {
   it('calibrates once the camera is ready, then watches', () => {
@@ -27,8 +28,6 @@ describe('scan machine', () => {
     const s = run([frame(true, true, 0), frame(false, true, 100)], ready)
     expect(s.phase).toBe('detecting')
   })
-
-  const classifying = run([frame(true, true, 0), frame(true, true, LOCK_MS)], ready)
 
   it('throws a confident verdict straight away', () => {
     const s = run([{ type: 'CLASSIFIED', category: 'metal', confidence: 0.93 }], classifying)
@@ -63,6 +62,43 @@ describe('scan machine', () => {
   it('ignores picks while a throw is under way', () => {
     const s = run([{ type: 'PICK', category: 'organic' }, { type: 'PICK', category: 'metal' }])
     expect(s.verdict?.category).toBe('organic')
+  })
+
+  it('marks a verdict that what you taught it settled', () => {
+    const s = run([{ type: 'CLASSIFIED', category: 'glass', confidence: 0.8, assisted: true }], classifying)
+    expect(s.verdict).toEqual({ category: 'glass', confidence: 0.8, source: 'model', assisted: true })
+  })
+})
+
+describe('fixing the last sort', () => {
+  const cooldown = run([{ type: 'CLASSIFIED', category: 'plastic', confidence: 0.9 }, { type: 'SORT_DONE' }], classifying)
+
+  it('moves the item to the right truck, then waits for it to leave', () => {
+    let s = run([{ type: 'FIX_START' }], cooldown)
+    expect(s.phase).toBe('correcting')
+    s = run([frame(false, true, 9000)], s)
+    expect(s.phase).toBe('correcting')
+    s = run([{ type: 'PICK', category: 'glass' }], s)
+    expect(s.phase).toBe('throwing')
+    expect(s.verdict).toEqual({ category: 'glass', confidence: null, source: 'fix' })
+    s = run([{ type: 'SORT_DONE' }], s)
+    expect(s.phase).toBe('cooldown')
+  })
+
+  it('goes back to where it was when cancelled', () => {
+    const s = run([{ type: 'FIX_START' }, { type: 'FIX_CANCEL' }], ready)
+    expect(s.phase).toBe('detecting')
+  })
+
+  it('cannot start while an item is waiting or flying', () => {
+    expect(run([{ type: 'FIX_START' }], classifying).phase).toBe('classifying')
+    const asking = run([{ type: 'CLASSIFIED', category: null, confidence: 0 }], classifying)
+    expect(run([{ type: 'FIX_START' }], asking).phase).toBe('needs-pick')
+  })
+
+  it('returns to standby if the camera drops during a fix', () => {
+    const s = run([{ type: 'FIX_START' }, { type: 'CAMERA_LOST' }, { type: 'FIX_CANCEL' }], ready)
+    expect(s.phase).toBe('idle')
   })
 })
 
