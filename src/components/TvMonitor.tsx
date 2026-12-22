@@ -1,12 +1,14 @@
 import { useEffect, type Ref, type RefObject } from 'react'
 import type { CameraState } from '../camera/useCamera'
 import { CATEGORY_BY_ID } from '../data/categories'
+import type { ModelStatus } from '../scan/classifier'
 import type { ScanState } from '../scan/machine'
 
 interface TvMonitorProps {
   camera: CameraState
   scan: ScanState
   fps: number
+  model: ModelStatus
   videoRef: RefObject<HTMLVideoElement | null>
   reticleRef: Ref<HTMLDivElement>
   onRecalibrate: () => void
@@ -45,7 +47,7 @@ const CAMERA_PROBLEMS: Partial<Record<CameraState['status'], { title: string; bo
   },
 }
 
-function statusLine(scan: ScanState, cameraReady: boolean): string {
+function statusLine(scan: ScanState, cameraReady: boolean, modelReady: boolean): string {
   if (!cameraReady) return 'Waiting for the camera…'
   switch (scan.phase) {
     case 'idle':
@@ -59,7 +61,7 @@ function statusLine(scan: ScanState, cameraReady: boolean): string {
     case 'classifying':
       return 'Looking at the item…'
     case 'needs-pick':
-      return 'Not sure what this is. Pick its truck'
+      return modelReady ? 'Not sure what this is. Pick its truck' : 'Pick the truck for this item'
     case 'throwing':
       return scan.verdict ? `Into the ${CATEGORY_BY_ID[scan.verdict.category].name.toLowerCase()} truck` : 'Sorting'
     case 'cooldown':
@@ -78,7 +80,7 @@ const PHASE_LABEL: Record<ScanState['phase'], string> = {
   cooldown: 'Clear the area',
 }
 
-export function TvMonitor({ camera, scan, fps, videoRef, reticleRef, onRecalibrate }: TvMonitorProps) {
+export function TvMonitor({ camera, scan, fps, model, videoRef, reticleRef, onRecalibrate }: TvMonitorProps) {
   const ready = camera.status === 'ready' && camera.stream !== null
   const problem = CAMERA_PROBLEMS[camera.status]
 
@@ -92,7 +94,7 @@ export function TvMonitor({ camera, scan, fps, videoRef, reticleRef, onRecalibra
   const verdict = scan.verdict ? CATEGORY_BY_ID[scan.verdict.category] : null
   const reticleColor =
     (scan.phase === 'throwing' || scan.phase === 'cooldown') && verdict ? verdict.color : undefined
-  const line = statusLine(scan, ready)
+  const line = statusLine(scan, ready, model.state === 'ready')
 
   return (
     <section className="tv" aria-label="Scan station">
@@ -125,7 +127,17 @@ export function TvMonitor({ camera, scan, fps, videoRef, reticleRef, onRecalibra
               <span className="hud-dot" data-phase={scan.phase} />
               {PHASE_LABEL[scan.phase]}
             </div>
-            <div className="hud hud-tr">{fps} fps</div>
+            <div className="hud hud-tr">
+              {model.state === 'ready' ? (
+                <>
+                  {model.backend === 'webgpu' ? 'GPU' : 'CPU'}
+                  {model.lastMs !== null && <span className="hud-muted">{model.lastMs} ms</span>}
+                </>
+              ) : (
+                <span className="hud-muted">{model.state === 'loading' ? 'Model loading' : 'No model'}</span>
+              )}
+              <span className="hud-muted">{fps} fps</span>
+            </div>
             {verdict && scan.verdict && (
               <div className="hud hud-bl">
                 <span className="hud-swatch" style={{ background: verdict.color }} />

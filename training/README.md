@@ -24,7 +24,7 @@ python -m venv .venv
 .venv/Scripts/python export.py --run convnextv2_nano
 ```
 
-`data/`, `runs/` and the virtual environment are ignored by git. The reports in `report/` and the metadata in `export/*/meta.json` are committed. The ONNX files are copied into the app in phase 3.
+`data/`, `runs/` and the virtual environment are ignored by git. The reports in `report/` and the metadata in `export/*/meta.json` are committed. The app uses `trasher.fp16.onnx` and `meta.json`, copied to `public/models/`. Copy them again after retraining.
 
 If a step fails partway, `fetch_data.py` skips a dataset that already has photos. Check the counts per folder: an interrupted clone of the Garbage Dataset leaves classes empty. Fix it with `git reset --hard && git lfs pull` inside `data/raw/garbage`.
 
@@ -59,6 +59,7 @@ After deduplication: 15,323 photos, split 80/10/10 per truck and source.
 - 97.3% accuracy on 1,532 held-out test photos. The weakest trucks are metal (95.5% F1) and plastic (95.8% F1).
 - At the app's 0.6 confidence floor it sorts 98.6% of test photos on its own and is right 98.4% of those times.
 - The fp16 ONNX file is 30 MB and gives the same top class as PyTorch on every checked photo.
+- The fp16 file keeps the GRN layers' reductions in fp32. In pure fp16 those sums can pass fp16's limit of 65,504, and on WebGPU the model then returns NaN for some photos.
 
 Full numbers and the confusion matrix: [report/convnextv2_nano/report.md](report/convnextv2_nano/report.md). These are scores on photos like the training ones. Expect lower accuracy on a live webcam, which Phase 3 will measure.
 

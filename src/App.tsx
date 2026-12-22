@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useCamera } from './camera/useCamera'
 import { DispatchPanel, type SortRecord } from './components/DispatchPanel'
 import { TvMonitor } from './components/TvMonitor'
@@ -6,11 +6,12 @@ import { Yard, type YardHandle } from './components/Yard'
 import { CATEGORY_BY_ID, EMPTY_COUNTS, type CategoryId, type Counts } from './data/categories'
 import { throwItem } from './lib/throwItem'
 import { useMediaQuery } from './lib/useMediaQuery'
-import { noModelClassifier } from './scan/classifier'
+import { OnnxClassifier } from './scan/classifier'
 import { canPick } from './scan/machine'
 import { useScanner } from './scan/useScanner'
 
-const classifier = noModelClassifier
+// Starts downloading the model as soon as the app loads.
+const classifier = new OnnxClassifier()
 const LOG_LIMIT = 30
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
   const cameraReady = camera.status === 'ready' && camera.stream !== null
   const scanner = useScanner(videoRef, cameraReady, camera.mirrored, classifier)
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const model = useSyncExternalStore(classifier.subscribe, classifier.getStatus)
 
   const [counts, setCounts] = useState<Counts>(EMPTY_COUNTS)
   const [log, setLog] = useState<SortRecord[]>([])
@@ -83,11 +85,12 @@ export default function App() {
           camera={camera}
           scan={state}
           fps={scanner.fps}
+          model={model}
           videoRef={videoRef}
           reticleRef={reticleRef}
           onRecalibrate={scanner.recalibrate}
         />
-        <DispatchPanel scan={state} log={log} modelReady={classifier.ready} onPick={scanner.pick} />
+        <DispatchPanel scan={state} log={log} model={model} onPick={scanner.pick} />
       </main>
       <Yard
         ref={yardRef}

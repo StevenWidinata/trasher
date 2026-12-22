@@ -562,8 +562,9 @@ select {
   color: var(--text-3);
 }
 
-.picker-note {
-  margin-bottom: 8px;
+.model-note {
+  margin: 0;
+  max-width: 60ch;
   font-size: 13px;
   line-height: 20px;
   color: var(--text-3);

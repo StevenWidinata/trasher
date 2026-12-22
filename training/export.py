@@ -5,7 +5,8 @@ The exported graph takes RGB in 0..1, shape [N, 3, S, S], and returns
   embedding  [N, D]  L2-normalised features, used to learn from corrections
 
 Usage: python export.py --run convnextv2_nano
-Writes export/<run>/trasher.fp32.onnx, trasher.fp16.onnx and meta.json
+Writes export/<run>/trasher.fp32.onnx, trasher.fp16.onnx and meta.json.
+The fp16 file keeps the GRN reductions in fp32, so it is safe on WebGPU.
 """
 
 from __future__ import annotations
@@ -64,7 +65,12 @@ def main() -> None:
         opset_version=17, dynamo=False,
     )
     onnx.checker.check_model(onnx.load(fp32))
-    half = float16.convert_float_to_float16(onnx.load(fp32), keep_io_types=True)
+    # ConvNeXt V2's GRN layers sum squares over the whole image. In true fp16
+    # (WebGPU) that sum can pass 65,504 and turn into inf, then NaN. Keep those
+    # reductions in fp32; everything else is stored and run in fp16.
+    half = float16.convert_float_to_float16(
+        onnx.load(fp32), keep_io_types=True, op_block_list=["ReduceL2", "ReduceMean"],
+    )
     onnx.save(half, fp16)
 
     # Check both files against PyTorch on real test photos.

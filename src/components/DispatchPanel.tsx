@@ -1,4 +1,5 @@
 import { CATEGORIES, CATEGORY_BY_ID, type CategoryId } from '../data/categories'
+import type { ModelStatus } from '../scan/classifier'
 import { canPick, type ScanState } from '../scan/machine'
 
 export interface SortRecord {
@@ -12,13 +13,13 @@ export interface SortRecord {
 interface DispatchPanelProps {
   scan: ScanState
   log: SortRecord[]
-  modelReady: boolean
+  model: ModelStatus
   onPick: (id: CategoryId) => void
 }
 
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
-export function DispatchPanel({ scan, log, modelReady, onPick }: DispatchPanelProps) {
+export function DispatchPanel({ scan, log, model, onPick }: DispatchPanelProps) {
   const asking = scan.phase === 'needs-pick'
   const enabled = canPick(scan.phase)
   const last = log[0]
@@ -42,15 +43,18 @@ export function DispatchPanel({ scan, log, modelReady, onPick }: DispatchPanelPr
         )}
       </div>
 
+      {model.state !== 'ready' && (
+        <p className="model-note" role="status">
+          {model.state === 'loading'
+            ? 'Loading the recognition model, a 30 MB download the first time. Until it is ready, the station asks you for each item.'
+            : `The recognition model did not load: ${model.message}. The station asks you for each item until you reload the page.`}
+        </p>
+      )}
+
       <div className="picker" data-asking={asking || undefined}>
         <h2 className="panel-heading" id="picker-heading">
           {asking ? 'Pick the truck for this item' : 'Sort by hand'}
         </h2>
-        {!modelReady && !asking && (
-          <p className="picker-note">
-            The recognition model is not loaded yet, so the station asks you for each item.
-          </p>
-        )}
         <ul className="picker-list" aria-labelledby="picker-heading">
           {CATEGORIES.map((c) => (
             <li key={c.id}>
