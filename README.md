@@ -68,3 +68,7 @@ Only near copies count. The model's features group tightly by truck, so a looser
 - `npm test`: unit tests (state machine, item detector, history, learning)
 - `npm run test:e2e`: browser tests against a production build (full scan flow, offline reload, accessibility). Run `npx playwright install chromium` once first. They use a fake camera and a photo from the MIT-licensed [Garbage Dataset](https://huggingface.co/datasets/Dhurgananth/waste-garbage-management-dataset)
 - `npm run lint`: oxlint
+
+## Deploy
+
+Every push to `main` is built and published by Vercel, using the settings in `vercel.json`. Deploy by pushing, not with `vercel deploy` from a training machine: that also tries to upload the local training data.
