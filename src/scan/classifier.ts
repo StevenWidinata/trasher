@@ -40,19 +40,23 @@ const CLASSIFY_TIMEOUT_MS = 15_000
 
 /** The trained sorting model, run in a Web Worker with ONNX Runtime Web. */
 export class OnnxClassifier implements Classifier {
-  private worker: Worker
+  private worker: Worker | null = null
   private status: ModelStatus = { state: 'loading' }
   private listeners = new Set<() => void>()
   private meta: ModelMeta | null = null
   private nextId = 1
   private pending = new Map<number, { resolve: (c: Classification) => void; reject: (e: Error) => void }>()
 
-  constructor(base = import.meta.env.BASE_URL) {
-    this.worker = new Worker(new URL('./model/worker.ts', import.meta.url), { type: 'module' })
-    this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
-    this.worker.onerror = (e) => this.fail(e.message || 'the model worker stopped')
-    const msg: ToWorker = { type: 'load', modelUrl: `${base}models/trasher.fp16.onnx`, metaUrl: `${base}models/meta.json` }
-    this.worker.postMessage(msg)
+  /** @param start the model starts loading when this settles (after offline support is in place). */
+  constructor(start: Promise<unknown> = Promise.resolve(), base = import.meta.env.BASE_URL) {
+    start.finally(() => {
+      const worker = new Worker(new URL('./model/worker.ts', import.meta.url), { type: 'module' })
+      worker.onmessage = (e: MessageEvent<FromWorker>) => this.receive(e.data)
+      worker.onerror = (e) => this.fail(e.message || 'the model worker stopped')
+      const msg: ToWorker = { type: 'load', modelUrl: `${base}models/trasher.fp16.onnx`, metaUrl: `${base}models/meta.json` }
+      worker.postMessage(msg)
+      this.worker = worker
+    })
   }
 
   get ready(): boolean {
@@ -68,7 +72,8 @@ export class OnnxClassifier implements Classifier {
 
   classify(image: HTMLCanvasElement): Promise<Classification> {
     const meta = this.meta
-    if (!meta || this.status.state !== 'ready') return Promise.resolve({ category: null, confidence: 0 })
+    const worker = this.worker
+    if (!meta || !worker || this.status.state !== 'ready') return Promise.resolve({ category: null, confidence: 0 })
     const size = meta.input.size
     let source = image
     if (image.width !== size || image.height !== size) {
@@ -97,7 +102,7 @@ export class OnnxClassifier implements Classifier {
         },
       })
       const msg: ToWorker = { type: 'classify', id, pixels }
-      this.worker.postMessage(msg, [pixels])
+      worker.postMessage(msg, [pixels])
     })
   }
 

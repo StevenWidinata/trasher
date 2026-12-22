@@ -118,11 +118,6 @@ export function Yard({ ref, counts, onPick, pickable, asking, fixFrom }: YardPro
               key={c.id}
               onClick={() => onPick(c.id)}
               disabled={!pickable || fixFrom === c.id}
-              aria-label={
-                fixFrom
-                  ? `Move the last item to the ${c.name.toLowerCase()} truck`
-                  : `Sort into the ${c.name.toLowerCase()} truck, ${counts[c.id]} sorted`
-              }
               data-fix-from={fixFrom === c.id || undefined}
             >
               <div
@@ -134,7 +129,7 @@ export function Yard({ ref, counts, onPick, pickable, asking, fixFrom }: YardPro
                 <Truck category={c} paint={paints[c.id]} />
               </div>
               <div className="bay-caption">
-                <span className="bay-name">{c.name}</span>
+                <span className="bay-name">{c.name}</span>{' '}
                 <span className="bay-count">
                   {away === c.id ? 'On a run' : fixFrom === c.id ? 'Sorted here' : `${counts[c.id]} sorted`}
                 </span>

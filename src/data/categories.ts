@@ -27,8 +27,8 @@ export const CATEGORIES: readonly Category[] = [
   { id: 'paper', name: 'Paper', plate: 'PAPER', fleet: 'PA-3', color: '#4a86cf', ink: '#07121f', examples: 'Cardboard, newspaper, cartons' },
   { id: 'glass', name: 'Glass', plate: 'GLASS', fleet: 'GL-4', color: '#4fb3a9', ink: '#061816', examples: 'Jars, bottles, broken glass' },
   { id: 'metal', name: 'Metal', plate: 'METAL', fleet: 'ME-5', color: '#b9c1ca', ink: '#14171a', examples: 'Cans, foil, bottle caps' },
-  { id: 'hazardous', name: 'E-waste & hazardous', plate: 'E-WASTE', fleet: 'HZ-6', color: '#d9534a', ink: '#1f0705', examples: 'Batteries, phones, cables, bulbs' },
-  { id: 'residual', name: 'Residual', plate: 'RESIDUAL', fleet: 'RS-7', color: '#8d7b68', ink: '#140f0a', examples: 'Diapers, tissues, ceramics, mixed' },
+  { id: 'hazardous', name: 'E-waste & hazardous', plate: 'E-WASTE', fleet: 'HZ-6', color: '#d9534a', ink: '#1f0705', examples: 'Phones, bulbs' },
+  { id: 'residual', name: 'Residual', plate: 'RESIDUAL', fleet: 'RS-7', color: '#8d7b68', ink: '#140f0a', examples: 'Diapers, tissues, ceramics' },
 ]
 
 export const CATEGORY_BY_ID = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<

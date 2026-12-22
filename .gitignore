@@ -38,6 +38,9 @@ training/export/**/*.onnx
 training/.venv/
 __pycache__/
 
+# Vercel project link
+.vercel
+
 # Test output
 coverage/
 playwright-report/

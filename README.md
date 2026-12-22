@@ -29,7 +29,7 @@ Open the printed localhost URL and allow the camera. Camera access needs `localh
 | 2 | Train the classifier on public garbage datasets | done (97.3% on held-out photos, see `training/`) |
 | 3 | Live in-browser detection (ONNX Runtime Web, WebGPU) | done |
 | 4 | History and learning from your corrections (IndexedDB) | done |
-| 5 | Offline support, tests, performance, deploy | next |
+| 5 | Offline support, tests, performance, deploy | done |
 
 ## The model
 
@@ -42,12 +42,16 @@ It runs in a Web Worker, so the download and each scan never stall the camera or
 
 The HUD on the camera shows which one is in use and how long the last scan took (about 100 to 200 ms on a laptop). If the model cannot load, the station says so and asks you for each item.
 
-Several CPU threads need a cross-origin isolated page. The dev and preview servers send the two headers that turn it on, and the production host has to send them too:
+Several CPU threads need a cross-origin isolated page, which takes two headers (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). `vercel.json` sends them in production, along with a content security policy. `npm run preview` reads the same file, so a local build runs under the live site's rules. Any other host has to send them too.
 
-```
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
+## Offline
+
+After the first visit, Trasher works without a connection, model included. A service worker (`sw/service-worker.js`, filled in by the build) saves two sets of files:
+
+- The app itself, replaced on every deploy.
+- The model and the runtime this device uses, about 45 to 60 MB. These stay across deploys and are only downloaded again when they change.
+
+The dev server does not use it. To try it, run `npm run build` and `npm run preview`.
 
 ## History and learning
 
@@ -62,4 +66,5 @@ Only near copies count. The model's features group tightly by truck, so a looser
 - `npm run dev`: start the dev server
 - `npm run build`: type-check and build
 - `npm test`: unit tests (state machine, item detector, history, learning)
+- `npm run test:e2e`: browser tests against a production build (full scan flow, offline reload, accessibility). Run `npx playwright install chromium` once first. They use a fake camera and a photo from the MIT-licensed [Garbage Dataset](https://huggingface.co/datasets/Dhurgananth/waste-garbage-management-dataset)
 - `npm run lint`: oxlint

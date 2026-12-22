@@ -10,12 +10,14 @@ import type { ScanRecord } from './history/types'
 import { LearningClassifier } from './learn/learning'
 import { throwItem } from './lib/throwItem'
 import { useMediaQuery } from './lib/useMediaQuery'
+import { registerServiceWorker } from './offline/register'
 import { OnnxClassifier, type Classification } from './scan/classifier'
 import { canFix, canPick } from './scan/machine'
 import { useScanner } from './scan/useScanner'
 
 // Starts downloading the model and reading the saved history as soon as the app loads.
-const model = new OnnxClassifier()
+// On the first visit the model waits for offline support, so it is saved for next time.
+const model = new OnnxClassifier(registerServiceWorker())
 const history = new HistoryStore()
 const classifier = new LearningClassifier(model, () => history.getSnapshot().examples)
 const SESSION_LIMIT = 30

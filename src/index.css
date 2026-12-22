@@ -531,7 +531,7 @@ select {
   font-weight: 700;
   font-size: 17px;
   letter-spacing: 0.02em;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .tv-controls {
