@@ -1,0 +1,59 @@
+{
+  "run": "convnextv2_nano",
+  "model": "convnextv2_nano.fcmae_ft_in22k_in1k",
+  "params_millions": 14.99,
+  "test_images": 1532,
+  "accuracy": 0.9732,
+  "accuracy_with_flip_tta": 0.9765,
+  "auto_sort_rate_at_0.6": 0.9856,
+  "accuracy_when_auto_sorting": 0.9841,
+  "per_class": {
+    "organic": {
+      "precision": 0.9897,
+      "recall": 0.9697,
+      "f1": 0.9796,
+      "test_images": 99
+    },
+    "plastic": {
+      "precision": 0.9609,
+      "recall": 0.9556,
+      "f1": 0.9582,
+      "test_images": 180
+    },
+    "paper": {
+      "precision": 0.9808,
+      "recall": 0.9777,
+      "f1": 0.9793,
+      "test_images": 314
+    },
+    "glass": {
+      "precision": 0.9614,
+      "recall": 0.9786,
+      "f1": 0.9699,
+      "test_images": 280
+    },
+    "metal": {
+      "precision": 0.9412,
+      "recall": 0.9697,
+      "f1": 0.9552,
+      "test_images": 99
+    },
+    "hazardous": {
+      "precision": 0.9916,
+      "recall": 0.9874,
+      "f1": 0.9895,
+      "test_images": 239
+    },
+    "residual": {
+      "precision": 0.9906,
+      "recall": 0.9813,
+      "f1": 0.9859,
+      "test_images": 321
+    }
+  },
+  "per_source_accuracy": {
+    "garbage": 0.9755,
+    "trashnet": 1.0,
+    "ewaste": 0.9862
+  }
+}

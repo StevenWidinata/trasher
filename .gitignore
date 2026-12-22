@@ -33,6 +33,8 @@ kaggle.json
 # Training data and outputs (Phase 2)
 training/data/
 training/runs/
+training/*.log
+training/export/**/*.onnx
 training/.venv/
 __pycache__/
 

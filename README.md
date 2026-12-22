@@ -25,8 +25,8 @@ Open the printed localhost URL and allow the camera. Camera access needs `localh
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | App shell, camera, scan logic, trucks and animations | done |
-| 2 | Train the classifier on public garbage datasets | next |
-| 3 | Live in-browser detection (ONNX Runtime Web, WebGPU) | planned |
+| 2 | Train the classifier on public garbage datasets | done (97.3% on held-out photos, see `training/`) |
+| 3 | Live in-browser detection (ONNX Runtime Web, WebGPU) | next |
 | 4 | History and learning from your corrections (IndexedDB) | planned |
 | 5 | Offline support, tests, performance, deploy | planned |
 
