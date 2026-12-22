@@ -61,6 +61,29 @@ test('scan, sort, move to another truck, learn, and keep the history', async ({ 
   expect(errors).toEqual([])
 })
 
+test('zooms in on an item that is small in the square', async ({ page }) => {
+  await useFakeCamera(page, { size: 0.28 })
+  await page.goto('/')
+  await waitUntilWatching(page)
+  await showItem(page, true)
+  await expect(sessionRows(page)).toHaveCount(1)
+  await expect(readout(page)).toHaveText('Metal')
+  await expect(page.locator('.readout-meta')).toHaveText(/^\d+% sure$/)
+
+  // The station zoomed in: near the photo's left edge is the item's pale background, not the dark desk.
+  const brightness = await page.locator('.readout-thumb').evaluate(async (el) => {
+    const img = el as HTMLImageElement
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    return ctx.getImageData(Math.round(canvas.width * 0.16), canvas.height / 2, 1, 1).data[1]
+  })
+  expect(brightness).toBeGreaterThan(140)
+})
+
 test.describe('without the model', () => {
   // Requests a service worker makes cannot be blocked from here.
   test.use({ serviceWorkers: 'block' })

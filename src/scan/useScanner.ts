@@ -3,7 +3,7 @@ import type { CategoryId } from '../data/categories'
 import type { Classification, Classifier } from './classifier'
 import { reticleInVideo } from './geometry'
 import { initialScanState, scanReducer, type ScanState } from './machine'
-import { PresenceDetector, SAMPLE } from './presence'
+import { PresenceDetector, SAMPLE, WHOLE } from './presence'
 
 /** Frames per second the scan area is sampled at. */
 const SAMPLE_FPS = 10
@@ -89,9 +89,9 @@ export function useScanner(
     }
   }, [cameraReady, state.phase])
 
-  /** Draw the scan square of the current frame onto a canvas. */
+  /** Draw the scan square of the current frame, or the part of it that `zoom` covers, onto a canvas. */
   const grab = useCallback(
-    (canvas: HTMLCanvasElement, size: number): CanvasRenderingContext2D | null => {
+    (canvas: HTMLCanvasElement, size: number, zoom = WHOLE): CanvasRenderingContext2D | null => {
       const video = videoRef.current
       if (!video || video.readyState < 2 || !video.videoWidth) return null
       const box = reticleInVideo(video.clientWidth, video.clientHeight, video.videoWidth, video.videoHeight)
@@ -100,6 +100,8 @@ export function useScanner(
       canvas.width = size
       canvas.height = size
       ctx.save()
+      ctx.scale(1 / zoom.size, 1 / zoom.size)
+      ctx.translate(-zoom.x * size, -zoom.y * size)
       if (mirroredRef.current) {
         ctx.translate(size, 0)
         ctx.scale(-1, 1)
@@ -152,7 +154,7 @@ export function useScanner(
     if (state.phase !== 'classifying') return
     let cancelled = false
     const canvas = document.createElement('canvas')
-    if (!grab(canvas, SNAPSHOT)) {
+    if (!grab(canvas, SNAPSHOT, detector.current.itemZoom())) {
       dispatch({ type: 'CLASSIFIED', category: null, confidence: 0 })
       return
     }
@@ -179,7 +181,7 @@ export function useScanner(
       if (phase === 'locked') {
         // Picked before the station looked: keep a photo, there is no classification.
         const canvas = document.createElement('canvas')
-        setItem(grab(canvas, SNAPSHOT) ? snapshot(canvas, ++seq.current) : null)
+        setItem(grab(canvas, SNAPSHOT, detector.current.itemZoom()) ? snapshot(canvas, ++seq.current) : null)
       } else if (phase !== 'needs-pick' && phase !== 'classifying' && phase !== 'correcting') {
         // A hand sort with nothing locked has no item photo.
         setItem(null)

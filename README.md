@@ -19,7 +19,7 @@ Open the printed localhost URL and allow the camera. Camera access needs `localh
 
 1. The station reads the empty scan square for about a second (calibration).
 2. When something enters the square and holds still for 0.7 s, it locks.
-3. The classifier looks at the item. If it is at least 60% sure, the item goes straight to its truck. If not, you pick the truck, either from the list or by tapping a truck.
+3. The station zooms in on what changed in the square, and the classifier looks at the item. If it is at least 60% sure, the item goes straight to its truck. If not, you pick the truck, either from the list or by tapping a truck.
 4. Take the item away to scan the next one.
 5. If it went into the wrong truck, press **Wrong truck?** and tap the right one. The item flies over, and the station learns from it.
 
@@ -67,7 +67,7 @@ Only near copies count. The model's features group tightly by truck, so a looser
 
 - `npm run dev`: start the dev server
 - `npm run build`: type-check and build
-- `npm test`: unit tests (state machine, item detector, history, learning)
+- `npm test`: unit tests (state machine, item detector and zoom, history, learning)
 - `npm run test:e2e`: browser tests against a production build (full scan flow, offline reload, accessibility). Run `npx playwright install chromium` once first. They use a fake camera and a photo from the MIT-licensed [Garbage Dataset](https://huggingface.co/datasets/Dhurgananth/waste-garbage-management-dataset)
 - `npm run lint`: oxlint
 

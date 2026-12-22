@@ -13,10 +13,11 @@ declare global {
 /**
  * Replaces the camera with a canvas the test controls: an empty desk, and
  * the item in the middle of the frame when `showItem(page, true)` is called.
+ * `size` is the item's longest side as a share of the frame's height.
  * Unlike a looping video file, the item appears exactly when the test wants.
  */
-export async function useFakeCamera(page: Page, image = CAN): Promise<void> {
-  await page.addInitScript((src: string) => {
+export async function useFakeCamera(page: Page, { image = CAN, size = 0.5 } = {}): Promise<void> {
+  await page.addInitScript(({ src, share }) => {
     const W = 640
     const H = 480
     const canvas = document.createElement('canvas')
@@ -46,7 +47,7 @@ export async function useFakeCamera(page: Page, image = CAN): Promise<void> {
     const draw = () => {
       ctx.putImageData(desk, 0, 0)
       if (showing && item.complete && item.naturalWidth) {
-        const side = H * 0.5
+        const side = H * share
         const scale = Math.min(side / item.naturalWidth, side / item.naturalHeight)
         const w = item.naturalWidth * scale
         const h = item.naturalHeight * scale
@@ -59,7 +60,7 @@ export async function useFakeCamera(page: Page, image = CAN): Promise<void> {
 
     const stream = canvas.captureStream(30)
     navigator.mediaDevices.getUserMedia = async () => stream.clone()
-  }, image)
+  }, { src: image, share: size })
 }
 
 export async function showItem(page: Page, on: boolean): Promise<void> {

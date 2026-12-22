@@ -83,3 +83,15 @@ Same-truck pairs reach 0.98 at the 95th percentile, so the vote only starts at 0
 
 - Hazardous waste other than batteries (paint, chemicals, medicine) has no training photos yet.
 - Most source photos show one item on a plain background. Real webcam scenes are messier: augmentation (crops, lighting, blur, occlusion) narrows the gap, and corrections you make in the app (phase 4) close it further on your own device.
+
+## Small items
+
+The training photos are mostly filled by their item. Held far from the camera, an item is small in the scan square, and the model does much worse. So the app zooms in on the pixels that differ from the empty desk before it asks the model (`itemZoom` in `src/scan/presence.ts`). `small_items.py` measures this by pasting the 1,532 test photos onto plain desks at random places:
+
+| Item fills | Whole square | Zoomed in |
+| --- | ---: | ---: |
+| 35 to 55% of the width | 55 to 64% | 92 to 95% |
+| 55 to 80% | 85 to 89% | 93 to 95% |
+| 85 to 100% | 96 to 97% | 96 to 97% |
+
+Ranges are across a grey, a white and a wood-coloured desk. The photos keep their own backgrounds, which makes the zoom look a little better here than it will on a real desk, and nothing here has a hand in the picture.

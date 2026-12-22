@@ -17,6 +17,19 @@ export interface PresenceReading {
   motion: number
 }
 
+/** A square part of the scan area, as shares (0..1) of its width. */
+export interface Zoom {
+  x: number
+  y: number
+  size: number
+}
+
+export const WHOLE: Zoom = { x: 0, y: 0, size: 1 }
+/** Room left around the item, so its edges stay in view. */
+const ZOOM_MARGIN = 1.2
+/** Closest the station zooms in; past this the camera image is mostly blur. */
+const ZOOM_MIN = 0.4
+
 export interface PresenceOptions {
   /** Per-pixel difference (0..255) that counts as changed. */
   pixelThreshold: number
@@ -24,6 +37,12 @@ export interface PresenceOptions {
   coverageOn: number
   /** Lower share at which an item counts as gone (hysteresis). */
   coverageOff: number
+  /**
+   * Frames a still change between the two shares may last before it counts as
+   * a leftover (a shadow, a moved cloth) and not the item. Without this, the
+   * station would wait forever for it to be taken away.
+   */
+  leftoverFrames: number
   /** Mean frame-to-frame change under which the item is steady. */
   steadyMotion: number
   /** Frames averaged into the background while calibrating. */
@@ -34,6 +53,7 @@ export const DEFAULT_OPTIONS: PresenceOptions = {
   pixelThreshold: 28,
   coverageOn: 0.12,
   coverageOff: 0.06,
+  leftoverFrames: 20,
   steadyMotion: 4,
   calibrationFrames: 10,
 }
@@ -43,7 +63,10 @@ export class PresenceDetector {
   private calibration: Float32Array = new Float32Array(PIXELS)
   private calibrated = 0
   private previous: Float32Array | null = null
+  /** Pixels that differed from the background in the last frame. */
+  private changed = new Uint8Array(PIXELS)
   private wasPresent = false
+  private leftover = 0
   private readonly opts: PresenceOptions
 
   constructor(opts: Partial<PresenceOptions> = {}) {
@@ -58,8 +81,10 @@ export class PresenceDetector {
     this.background = null
     this.calibration = new Float32Array(PIXELS)
     this.calibrated = 0
+    this.changed.fill(0)
     this.previous = null
     this.wasPresent = false
+    this.leftover = 0
   }
 
   /** Convert RGBA pixels of a SAMPLE×SAMPLE frame to luminance. */
@@ -95,15 +120,20 @@ export class PresenceDetector {
     let motion = 0
     const prev = this.previous
     for (let i = 0; i < PIXELS; i++) {
-      if (Math.abs(luma[i] - shift - bg[i]) > this.opts.pixelThreshold) changed++
+      const differs = Math.abs(luma[i] - shift - bg[i]) > this.opts.pixelThreshold
+      this.changed[i] = differs ? 1 : 0
+      if (differs) changed++
       if (prev) motion += Math.abs(luma[i] - prev[i])
     }
     this.previous = luma
     const coverage = changed / PIXELS
     motion = prev ? motion / PIXELS : 0
 
-    const present = this.wasPresent ? coverage > this.opts.coverageOff : coverage > this.opts.coverageOn
     const steady = motion < this.opts.steadyMotion
+    const between = coverage > this.opts.coverageOff && coverage <= this.opts.coverageOn
+    this.leftover = this.wasPresent && between && steady ? this.leftover + 1 : 0
+    const present =
+      coverage > this.opts.coverageOn || (this.wasPresent && between && this.leftover < this.opts.leftoverFrames)
     this.wasPresent = present
 
     // While the area is empty and calm, let the background follow slow
@@ -114,6 +144,35 @@ export class PresenceDetector {
 
     return { present, steady, coverage, motion }
   }
+
+  /**
+   * The part of the scan area the item takes up, going by the last frame.
+   * The model was trained on photos an item fills, and does much worse when
+   * it is small in the picture (training/README.md, "Small items").
+   */
+  itemZoom(): Zoom {
+    const rows = new Uint8Array(SAMPLE)
+    const cols = new Uint8Array(SAMPLE)
+    for (let i = 0; i < PIXELS; i++) {
+      if (!this.changed[i]) continue
+      rows[Math.floor(i / SAMPLE)]++
+      cols[i % SAMPLE]++
+    }
+    const y = extent(rows)
+    const x = extent(cols)
+    if (!x || !y) return WHOLE
+    const size = Math.min(1, Math.max(ZOOM_MIN, (Math.max(x.length, y.length) / SAMPLE) * ZOOM_MARGIN))
+    const place = (centre: number) => Math.min(1 - size, Math.max(0, centre / SAMPLE - size / 2))
+    return { x: place(x.centre), y: place(y.centre), size }
+  }
+}
+
+/** First to last line with at least two changed pixels: one alone is camera noise. */
+function extent(counts: Uint8Array): { centre: number; length: number } | null {
+  const first = counts.findIndex((n) => n >= 2)
+  if (first < 0) return null
+  const end = counts.findLastIndex((n) => n >= 2) + 1
+  return { centre: (first + end) / 2, length: end - first }
 }
 
 const histogram = new Uint32Array(511)
