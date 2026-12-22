@@ -4,6 +4,8 @@ Hold a piece of garbage up to the camera and Trasher sorts it into one of seven 
 
 Everything runs in the browser. Camera frames never leave the device.
 
+**Try it:** https://trasher-seven.vercel.app
+
 ## Run it
 
 ```bash
