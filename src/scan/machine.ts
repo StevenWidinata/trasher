@@ -7,8 +7,8 @@ import type { CategoryId } from '../data/categories'
  * idle        no camera feed
  * calibrating learning what the empty scan area looks like
  * detecting   watching the scan area for an item
- * locked      an item is in the frame; waiting for it to hold still
- * classifying the model is looking at the item
+ * locked      an item is in the frame; the model looks at it while it is held
+ * classifying the item was held long enough: one last look decides
  * needs-pick  the model is unsure (or absent): the person picks the truck
  * throwing    the item is flying to its truck and the truck is on its run
  * cooldown    waiting for the item to leave the frame before the next scan
@@ -39,8 +39,12 @@ export interface Verdict {
 
 export interface ScanState {
   phase: ScanPhase
-  /** When the item first held still, in ms; drives the lock progress. */
-  steadySince: number | null
+  /** When the item came into the frame, in ms. */
+  lockedAt: number | null
+  /** The last frame's time, in ms. */
+  lastFrame: number | null
+  /** How long the item has been held still in total, in ms; a wobble pauses it. */
+  held: number
   /** 0..1 progress towards a lock. */
   lockProgress: number
   verdict: Verdict | null
@@ -57,20 +61,28 @@ export type ScanEvent =
   | { type: 'CALIBRATED' }
   | { type: 'RECALIBRATE' }
   | { type: 'FRAME'; present: boolean; steady: boolean; now: number }
+  /** A look while the item is still being held: the combined answer, and how many looks in a row gave it. */
+  | { type: 'LOOK'; category: CategoryId; confidence: number; agreeing: number; assisted?: boolean }
   | { type: 'CLASSIFIED'; category: CategoryId | null; confidence: number; assisted?: boolean }
   | { type: 'PICK'; category: CategoryId }
   | { type: 'SORT_DONE' }
   | { type: 'FIX_START' }
   | { type: 'FIX_CANCEL' }
 
-/** How long an item must hold still before it is classified. */
+/** How long an item is held still, in total, before the station decides with what it has. */
 export const LOCK_MS = 700
+/** A hand is never quite still: after this long in the frame the station decides anyway. */
+export const LOCK_MAX_MS = 1800
+/** Looks that agree and are this sure sort the item early, after it was held for a moment. */
+export const EARLY = { confidence: 0.85, agreeing: 2, held: 200 }
 /** Below this, the station asks the person instead of guessing. */
 export const CONFIDENCE_FLOOR = 0.6
 
 export const initialScanState: ScanState = {
   phase: 'idle',
-  steadySince: null,
+  lockedAt: null,
+  lastFrame: null,
+  held: 0,
   lockProgress: 0,
   verdict: null,
   returnTo: null,
@@ -100,15 +112,15 @@ export function scanReducer(state: ScanState, event: ScanEvent): ScanState {
       const { present, steady, now } = event
       if (state.phase === 'detecting') {
         if (!present) return state
-        return { ...state, phase: 'locked', steadySince: steady ? now : null, lockProgress: 0 }
+        return { ...state, phase: 'locked', lockedAt: now, lastFrame: now, held: 0, lockProgress: 0 }
       }
       if (state.phase === 'locked') {
         if (!present) return reset('detecting')
-        if (!steady) return { ...state, steadySince: null, lockProgress: 0 }
-        const since = state.steadySince ?? now
-        const progress = Math.min(1, (now - since) / LOCK_MS)
-        if (progress >= 1) return { ...state, phase: 'classifying', steadySince: since, lockProgress: 1 }
-        return { ...state, steadySince: since, lockProgress: progress }
+        const held = state.held + (steady ? now - (state.lastFrame ?? now) : 0)
+        const inFrame = now - (state.lockedAt ?? now)
+        const lockProgress = Math.min(1, Math.max(held / LOCK_MS, inFrame / LOCK_MAX_MS))
+        const phase = lockProgress >= 1 ? 'classifying' : 'locked'
+        return { ...state, phase, held, lastFrame: now, lockProgress }
       }
       if (state.phase === 'needs-pick' && !present) {
         // The person took the item away without picking: start over.
@@ -116,6 +128,15 @@ export function scanReducer(state: ScanState, event: ScanEvent): ScanState {
       }
       if (state.phase === 'cooldown' && !present) return reset('detecting')
       return state
+    }
+
+    case 'LOOK': {
+      if (state.phase !== 'locked') return state
+      const { category, confidence, agreeing, assisted } = event
+      if (confidence < EARLY.confidence || agreeing < EARLY.agreeing || state.held < EARLY.held) return state
+      const verdict: Verdict = { category, confidence, source: 'model' }
+      if (assisted) verdict.assisted = true
+      return { ...state, phase: 'throwing', verdict }
     }
 
     case 'CLASSIFIED': {

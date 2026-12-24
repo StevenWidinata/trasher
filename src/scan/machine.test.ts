@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CONFIDENCE_FLOOR, initialScanState, LOCK_MS, scanReducer, type ScanEvent, type ScanState } from './machine'
+import { CONFIDENCE_FLOOR, EARLY, initialScanState, LOCK_MAX_MS, LOCK_MS, scanReducer, type ScanEvent, type ScanState } from './machine'
 import { PresenceDetector, SAMPLE } from './presence'
 
 const run = (events: ScanEvent[], from: ScanState = initialScanState) => events.reduce(scanReducer, from)
@@ -13,15 +13,36 @@ describe('scan machine', () => {
     expect(ready.phase).toBe('detecting')
   })
 
-  it('locks only after the item holds still for the lock time', () => {
+  it('decides after the item was held still for the lock time, and a wobble only pauses it', () => {
     let s = run([frame(true, true, 0)], ready)
     expect(s.phase).toBe('locked')
     s = run([frame(true, true, LOCK_MS / 2)], s)
     expect(s.lockProgress).toBeCloseTo(0.5)
     s = run([frame(true, false, LOCK_MS * 0.75)], s)
-    expect(s.lockProgress).toBe(0)
-    s = run([frame(true, true, 1000), frame(true, true, 1000 + LOCK_MS)], s)
+    expect(s.phase).toBe('locked')
+    expect(s.lockProgress).toBeCloseTo(0.5)
+    s = run([frame(true, true, LOCK_MS * 1.25)], s)
     expect(s.phase).toBe('classifying')
+  })
+
+  it('does not wait forever for a hand that keeps moving', () => {
+    let s = run([frame(true, false, 0), frame(true, false, LOCK_MAX_MS - 1)], ready)
+    expect(s.phase).toBe('locked')
+    s = run([frame(true, false, LOCK_MAX_MS)], s)
+    expect(s.phase).toBe('classifying')
+  })
+
+  it('sorts early once sure looks agree', () => {
+    const look = (confidence: number, agreeing: number): ScanEvent => ({ type: 'LOOK', category: 'metal', confidence, agreeing })
+    const locked = run([frame(true, true, 0), frame(true, true, EARLY.held)], ready)
+    expect(run([look(0.95, 1)], locked).phase).toBe('locked')
+    expect(run([look(EARLY.confidence - 0.01, 3)], locked).phase).toBe('locked')
+    const s = run([look(0.95, 2)], locked)
+    expect(s.phase).toBe('throwing')
+    expect(s.verdict).toEqual({ category: 'metal', confidence: 0.95, source: 'model' })
+    // Not while it is only just coming in, and not once a truck was picked.
+    expect(run([frame(true, true, 0), look(0.95, 2)], ready).phase).toBe('locked')
+    expect(run([{ type: 'PICK', category: 'glass' }, look(0.95, 2)], locked).verdict?.category).toBe('glass')
   })
 
   it('drops the lock when the item leaves', () => {

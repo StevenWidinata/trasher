@@ -18,8 +18,8 @@ Open the printed localhost URL and allow the camera. Camera access needs `localh
 ## How a scan works
 
 1. The station reads the empty scan square for about a second (calibration).
-2. When something enters the square and holds still for 0.7 s, it locks.
-3. The station zooms in on what changed in the square, and the classifier looks at the item. If it is at least 60% sure, the item goes straight to its truck. If not, you pick the truck, either from the list or by tapping a truck.
+2. When something enters the square, the station zooms in on what changed and looks at it several times a second, averaging the looks. Two sure looks that agree send the item to its truck.
+3. If the looks do not settle it, the station decides after the item was held still for 0.7 s in total (a wobble only pauses the count), or after 1.8 s at most. If it is at least 60% sure, the item goes to its truck. If not, you pick the truck, either from the list or by tapping a truck.
 4. Take the item away to scan the next one.
 5. If it went into the wrong truck, press **Wrong truck?** and tap the right one. The item flies over, and the station learns from it.
 
@@ -39,7 +39,7 @@ A ConvNeXt V2 nano network trained on about 15,000 garbage photos (see [training
 
 It runs in a Web Worker, so the download and each scan never stall the camera or the animations:
 
-- With WebGPU (current Chrome and Edge, most GPUs), it runs on the graphics card and also looks at a mirrored copy of the item, which is slightly more accurate.
+- With WebGPU (current Chrome and Edge, most GPUs), it runs on the graphics card.
 - Without it, it runs on the CPU with WebAssembly, on up to four threads.
 
 The HUD on the camera shows which one is in use and how long the last scan took (about 100 to 200 ms on a laptop). If the model cannot load, the station says so and asks you for each item.

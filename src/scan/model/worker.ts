@@ -10,7 +10,7 @@ import type { InferenceSession, Tensor } from 'onnxruntime-web'
 import webgpuWasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import cpuWasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import type { Backend, FromWorker, ModelMeta, ToWorker } from './protocol'
-import { l2normalize, meanRows, rgbaToTensor, softmax } from './tensor'
+import { l2normalize, rgbaToTensor, softmax } from './tensor'
 
 type Ort = typeof import('onnxruntime-web')
 
@@ -26,8 +26,6 @@ let ort: Ort
 let session: InferenceSession
 let meta: ModelMeta
 let backend: Backend
-/** Classify a mirrored copy too and average: cheap on a GPU, not worth doubling CPU time. */
-let flipTta = false
 let queue: Promise<unknown> = Promise.resolve()
 
 async function hasGpu(): Promise<boolean> {
@@ -69,7 +67,6 @@ async function load(modelUrl: string, metaUrl: string): Promise<void> {
         graphOptimizationLevel: 'all',
       })
       backend = kind
-      flipTta = kind === 'webgpu'
       break
     } catch (err) {
       lastError = err
@@ -86,17 +83,16 @@ async function load(modelUrl: string, metaUrl: string): Promise<void> {
 
 async function infer(rgba: Uint8ClampedArray): Promise<{ probs: number[]; embedding: Float32Array }> {
   const size = meta.input.size
-  const n = flipTta ? 2 : 1
-  const input = new ort.Tensor('float32', rgbaToTensor(rgba, size, flipTta), [n, 3, size, size])
+  const input = new ort.Tensor('float32', rgbaToTensor(rgba, size), [1, 3, size, size])
   const out = await session.run({ [meta.input.name]: input })
   const logits = out.logits as Tensor
   const emb = out.embedding as Tensor
-  const meanLogits = meanRows(logits.data as Float32Array, n, meta.outputs.logits)
-  const embedding = l2normalize(meanRows(emb.data as Float32Array, n, meta.outputs.embedding))
+  const probs = softmax(logits.data as Float32Array)
+  const embedding = l2normalize(Float32Array.from(emb.data as Float32Array))
   input.dispose()
   logits.dispose()
   emb.dispose()
-  return { probs: softmax(meanLogits), embedding }
+  return { probs, embedding }
 }
 
 scope.onmessage = (event) => {

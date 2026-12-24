@@ -2,11 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, 
 import type { CategoryId } from '../data/categories'
 import type { Classification, Classifier } from './classifier'
 import { reticleInVideo } from './geometry'
+import { Looks } from './looks'
 import { initialScanState, scanReducer, type ScanState } from './machine'
 import { PresenceDetector, SAMPLE, WHOLE } from './presence'
 
 /** Frames per second the scan area is sampled at. */
 const SAMPLE_FPS = 10
+/** Above this much change between frames the picture is a blur, not worth a look. */
+const LOOK_MAX_MOTION = 14
 /** Size of the item snapshot the model sees and the throw shows. */
 const SNAPSHOT = 224
 /** Size of the photo kept in the history. */
@@ -72,6 +75,8 @@ export function useScanner(
   }, [])
 
   const detector = useRef(new PresenceDetector())
+  const looks = useRef(new Looks())
+  const motion = useRef(0)
   const phaseRef = useRef(state.phase)
   const mirroredRef = useRef(mirrored)
   useLayoutEffect(() => {
@@ -132,6 +137,7 @@ export function useScanner(
         } else if (phase !== 'idle') {
           const reading = detector.current.push(luma)
           if (reading) {
+            motion.current = reading.motion
             dispatch({ type: 'FRAME', present: reading.present, steady: reading.steady, now: performance.now() })
           }
         }
@@ -149,7 +155,41 @@ export function useScanner(
     return () => window.clearTimeout(timer)
   }, [cameraReady, grab])
 
-  // Classify once an item has held still.
+  // Look at the item again and again while it is held, and sort it as soon as the looks agree.
+  useEffect(() => {
+    if (state.phase !== 'locked') return
+    looks.current.clear()
+    let stopped = false
+    let timer = 0
+    const look = async () => {
+      if (classifier.ready && motion.current < LOOK_MAX_MOTION) {
+        const canvas = document.createElement('canvas')
+        if (grab(canvas, SNAPSHOT, detector.current.itemZoom())) {
+          try {
+            const result = looks.current.add(await classifier.classify(canvas))
+            if (stopped) return
+            if (result.category) {
+              const agreeing = looks.current.agreeing(result.category)
+              setItem({ ...snapshot(canvas, ++seq.current), result })
+              const { category, confidence, assisted } = result
+              dispatch({ type: 'LOOK', category, confidence, agreeing, assisted })
+            }
+          } catch {
+            // The deciding look reports a failure; this one is only a head start.
+          }
+        }
+      }
+      // A short pause keeps the camera and the animations smooth.
+      if (!stopped) timer = window.setTimeout(look, 40)
+    }
+    look()
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+    }
+  }, [state.phase, grab, classifier, setItem])
+
+  // Held long enough without a clear answer: one last look, averaged with the earlier ones, decides.
   useEffect(() => {
     if (state.phase !== 'classifying') return
     let cancelled = false
@@ -161,7 +201,8 @@ export function useScanner(
     const snap = snapshot(canvas, ++seq.current)
     setItem(snap)
     classifier.classify(canvas).then(
-      (r) => {
+      (last) => {
+        const r = looks.current.add(last)
         // Keep the result even if the person picked a truck first: the pick then teaches the station.
         if (itemRef.current?.seq === snap.seq) setItem({ ...itemRef.current, result: r })
         if (!cancelled) {
