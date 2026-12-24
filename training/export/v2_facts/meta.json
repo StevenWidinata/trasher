@@ -1,0 +1,36 @@
+{
+  "model": "convnext_tiny.dinov3_lvd1689m",
+  "input": {
+    "name": "image",
+    "size": 224,
+    "layout": "NCHW",
+    "range": "0..1 RGB"
+  },
+  "outputs": {
+    "logits": 7,
+    "embedding": 768
+  },
+  "labels": [
+    "organic",
+    "plastic",
+    "paper",
+    "glass",
+    "metal",
+    "hazardous",
+    "residual"
+  ],
+  "checks": {
+    "trasher.fp32.onnx": {
+      "size_mb": 111.4,
+      "max_logit_diff": 3.337860107421875e-06,
+      "min_embedding_cosine": 0.9999995231628418,
+      "same_top_class": 1.0
+    },
+    "trasher.fp16.onnx": {
+      "size_mb": 55.8,
+      "max_logit_diff": 0.004512190818786621,
+      "min_embedding_cosine": 0.999613344669342,
+      "same_top_class": 1.0
+    }
+  }
+}

@@ -51,16 +51,23 @@ Hands, faces and people get no truck: the model is trained to be unsure about th
 
 It ships only if it beats the current model on the exam. The results go in `README.md`.
 
-## Progress (24 Dec 2026)
+## Progress (paused 24 Dec 2026)
 
-- Phase A done. The current model scores 56% on the real-world exam (val half), against 97% on studio photos.
-- Phase B: all sources are fetched except the last Open Food / Beauty Facts photos (`fetch_real.py openfacts`, skips what is already there). They fill the biggest gap, branded items in a hand: with the first 4,500 of them, two epochs reached 79% on Bower, against 70% without.
-- Phase D done and tested.
+- Phase A done. Real-world exam, val half: the live model scores 56%, and 97% on studio photos.
+- Phase B done. 20,900 Open Food / Beauty Facts photos are in `data/raw2/openfacts`; that is enough. They still have to go through `prepare_real.py` (only the first 4,500 did).
+- Phase D done, tested and live.
+- Phase C: a short run, `runs/v2_facts` (3 epochs, 4,500 product photos), scores 83% real, 82% on Bower, 94% studio. Exported to `export/v2_facts` and matches PyTorch. Not live yet: no browser tests, no learning thresholds.
 
-To carry on after an interruption:
+Next:
 
 ```bash
-.venv/Scripts/python fetch_real.py openfacts
 .venv/Scripts/python prepare_real.py openfacts && .venv/Scripts/python prepare_real.py
-.venv/Scripts/python train_v2.py --model convnext_tiny.dinov3_lvd1689m --name v2_main --epochs 12 --resume
+.venv/Scripts/python train_v2.py --model convnext_tiny.dinov3_lvd1689m --name v2_main --epochs 12 --resume   # about 50 minutes, saves every epoch
+.venv/Scripts/python exam.py --split test --runs convnextv2_nano v2_main    # once
+.venv/Scripts/python export.py --run v2_main
+.venv/Scripts/python calibrate_knn.py --run v2_main                         # then update src/learn/knn.ts
 ```
+
+Then copy the model to `public/models/`, add the DINOv3 licence next to it, run the unit and browser tests, update the READMEs and push (a push goes live).
+
+Lessons saved with the old model have 640 numbers, the new one makes 768: `knn.ts` skips those that do not match.

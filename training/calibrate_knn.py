@@ -29,8 +29,6 @@ from PIL import Image
 from torchvision import transforms as T
 
 HERE = Path(__file__).parent
-MODEL = HERE / "export/convnextv2_nano/trasher.fp32.onnx"
-META = HERE / "export/convnextv2_nano/meta.json"
 
 # A second shot of an item: different framing, light and angle.
 SHOT = T.Compose([
@@ -84,6 +82,8 @@ def blend(probs, emb, mem_emb, mem_lab, n_cls, lo, hi, alpha_max, temp=TEMP):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--run", required=True)
+    ap.add_argument("--photos", type=int, default=900)
     ap.add_argument("--views", type=int, default=2, help="new shots per photo")
     ap.add_argument("--out", default="report/knn.json")
     ap.add_argument("--seed", type=int, default=0)
@@ -92,21 +92,24 @@ def main() -> None:
     random.seed(args.seed)
     np.random.seed(args.seed)
 
-    labels = json.loads(META.read_text())["labels"]
+    labels = json.loads((HERE / "export" / args.run / "meta.json").read_text())["labels"]
     cls = {name: i for i, name in enumerate(labels)}
-    rows = [r for r in csv.DictReader(open(HERE / "data/split.csv")) if r["split"] == "test"]
+    # Real-world photos the model did not train on.
+    rows = [r for r in csv.DictReader(open(HERE / "data/split2.csv"))
+            if r["split"] == "val" and r["target"] in cls and r["source"] != "core50" and not r["source"].startswith("studio")]
+    rows = random.sample(rows, min(args.photos, len(rows)))
     paths = [HERE / r["path"] for r in rows]
     y = np.array([cls[r["target"]] for r in rows])
     print(f"{len(rows)} test photos")
 
     # The "first shot" (what got corrected) and later shots of the same item.
-    cache = HERE / f"data/knn_cache_s{args.seed}_v{args.views}.npz"
+    cache = HERE / f"data/knn_cache_{args.run}_n{args.photos}_s{args.seed}_v{args.views}.npz"
     if cache.exists():
         z = np.load(cache)
         p0, e0 = z["p0"], z["e0"]
         shots = [(z[f"p{i + 1}"], z[f"e{i + 1}"]) for i in range(args.views)]
     else:
-        session = ort.InferenceSession(str(MODEL), providers=["CPUExecutionProvider"])
+        session = ort.InferenceSession(str(HERE / "export" / args.run / "trasher.fp32.onnx"), providers=["CPUExecutionProvider"])
         originals = [Image.open(p).convert("RGB") for p in paths]
         p0, e0 = embed(session, [SHOT(im) for im in originals])
         shots = [embed(session, [SHOT(im) for im in originals]) for _ in range(args.views)]
@@ -144,6 +147,10 @@ def main() -> None:
     # The embedding clusters tightly by truck (same truck: median 0.83, a new
     # shot of the same item: median 0.995), so only very close matches may vote.
     for lo, hi, amax in [
+        (0.80, 0.90, 0.85),
+        (0.85, 0.92, 0.85),
+        (0.90, 0.95, 0.85),
+        (0.92, 0.96, 0.85),
         (0.95, 0.98, 0.85),
         (0.96, 0.985, 0.85),
         (0.97, 0.99, 0.85),

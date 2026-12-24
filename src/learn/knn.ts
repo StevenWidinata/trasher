@@ -69,6 +69,8 @@ export function blend(
 ): Blend {
   const nearest: { sim: number; label: CategoryId }[] = []
   for (const l of lessons) {
+    // Taught to an earlier model: its features mean something else to this one.
+    if (l.embedding.length !== embedding.length) continue
     const sim = dot(embedding, l.embedding)
     if (sim < SIM_LOW) continue
     nearest.push({ sim, label: l.label })
