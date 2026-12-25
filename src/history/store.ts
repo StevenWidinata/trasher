@@ -21,6 +21,12 @@ export interface HistorySnapshot {
 
 export type NewScan = Omit<ScanRecord, 'id'>
 
+/** A deleted scan and the lesson it had taught, kept so the delete can be undone. */
+export interface RemovedScan {
+  record: ScanRecord
+  example: Example | null
+}
+
 /**
  * Every scan, and what the station has learned from you. Held in memory so
  * the UI and the classifier read it synchronously; each change is written
@@ -103,6 +109,42 @@ export class HistoryStore {
       ])
     })
     return record
+  }
+
+  /** Deletes one scan, its photo and what it taught the station. */
+  remove(id: number): RemovedScan | null {
+    const record = this.snap.scans.find((s) => s.id === id)
+    if (!record) return null
+    const example = this.snap.examples.find((e) => e.scanId === id) ?? null
+    this.set({
+      ...this.snap,
+      scans: this.snap.scans.filter((s) => s.id !== id),
+      examples: this.snap.examples.filter((e) => e.scanId !== id),
+    })
+    this.write(async (db) => {
+      const tx = db.transaction(['scans', 'examples'], 'readwrite')
+      await Promise.all([tx.objectStore('scans').delete(id), tx.objectStore('examples').delete(id), tx.done])
+    })
+    return { record, example }
+  }
+
+  /** Puts a deleted scan back where it was. */
+  restore({ record, example }: RemovedScan): void {
+    if (this.snap.scans.some((s) => s.id === record.id)) return
+    this.set({
+      ...this.snap,
+      scans: [...this.snap.scans, record].sort((a, b) => b.id - a.id),
+      // Oldest first: that is the end the limit drops from.
+      examples: example ? [...this.snap.examples, example].sort((a, b) => a.scanId - b.scanId) : this.snap.examples,
+    })
+    this.write(async (db) => {
+      const tx = db.transaction(['scans', 'examples'], 'readwrite')
+      await Promise.all([
+        tx.objectStore('scans').put(record),
+        ...(example ? [tx.objectStore('examples').put(example)] : []),
+        tx.done,
+      ])
+    })
   }
 
   /** Deletes every scan and photo. What the station learned stays. */

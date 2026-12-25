@@ -82,6 +82,7 @@ export function DispatchPanel({
                 </kbd>
               )}
             </button>
+            {!fixing && <p className="readout-tip">{CATEGORY_BY_ID[last.final].tip}</p>}
           </div>
         ) : (
           <p className="readout-empty">Nothing sorted yet</p>

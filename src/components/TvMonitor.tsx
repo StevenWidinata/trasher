@@ -191,6 +191,8 @@ export function TvMonitor({
         )}
 
         <div className="tv-foot">
+          {/* Phones only: there the panel with the same tip is below the trucks. */}
+          {ready && scan.phase === 'cooldown' && verdict && <p className="tv-tip">{verdict.tip}</p>}
           {ready && suggestions.length > 0 && (
             <div className="suggest" role="group" aria-label="The station’s best guesses">
               {suggestions.map((g) => {

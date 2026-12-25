@@ -19,16 +19,18 @@ export interface Category {
   /** Text colour on the signboard, picked for contrast. */
   ink: string
   examples: string
+  /** What to do with it before it goes in the bin. Holds in most places; local rules differ. */
+  tip: string
 }
 
 export const CATEGORIES: readonly Category[] = [
-  { id: 'organic', name: 'Organic', plate: 'ORGANIC', fleet: 'OR-1', color: '#5f9e4a', ink: '#0f1a0b', examples: 'Food scraps, peels, leaves' },
-  { id: 'plastic', name: 'Plastic', plate: 'PLASTIC', fleet: 'PL-2', color: '#e8c547', ink: '#1f1a06', examples: 'Bottles, bags, wrappers, cups' },
-  { id: 'paper', name: 'Paper', plate: 'PAPER', fleet: 'PA-3', color: '#4a86cf', ink: '#07121f', examples: 'Cardboard, newspaper, cartons' },
-  { id: 'glass', name: 'Glass', plate: 'GLASS', fleet: 'GL-4', color: '#4fb3a9', ink: '#061816', examples: 'Jars, bottles, broken glass' },
-  { id: 'metal', name: 'Metal', plate: 'METAL', fleet: 'ME-5', color: '#b9c1ca', ink: '#14171a', examples: 'Cans, foil, bottle caps' },
-  { id: 'hazardous', name: 'E-waste & hazardous', plate: 'E-WASTE', fleet: 'HZ-6', color: '#d9534a', ink: '#1f0705', examples: 'Phones, bulbs' },
-  { id: 'residual', name: 'Residual', plate: 'RESIDUAL', fleet: 'RS-7', color: '#8d7b68', ink: '#140f0a', examples: 'Diapers, tissues, ceramics' },
+  { id: 'organic', name: 'Organic', plate: 'ORGANIC', fleet: 'OR-1', color: '#5f9e4a', ink: '#0f1a0b', examples: 'Food scraps, peels, leaves', tip: 'Take off stickers, ties and plastic bags first' },
+  { id: 'plastic', name: 'Plastic', plate: 'PLASTIC', fleet: 'PL-2', color: '#e8c547', ink: '#1f1a06', examples: 'Bottles, bags, wrappers, cups', tip: 'Empty and rinse it, then squash it flat' },
+  { id: 'paper', name: 'Paper', plate: 'PAPER', fleet: 'PA-3', color: '#4a86cf', ink: '#07121f', examples: 'Cardboard, newspaper, cartons', tip: 'Flatten boxes. Wet or greasy paper goes in residual' },
+  { id: 'glass', name: 'Glass', plate: 'GLASS', fleet: 'GL-4', color: '#4fb3a9', ink: '#061816', examples: 'Jars, bottles, broken glass', tip: 'Rinse it and take the lid off. Wrap broken pieces' },
+  { id: 'metal', name: 'Metal', plate: 'METAL', fleet: 'ME-5', color: '#b9c1ca', ink: '#14171a', examples: 'Cans, foil, bottle caps', tip: 'Empty and rinse cans. Scrunch foil into a ball' },
+  { id: 'hazardous', name: 'E-waste & hazardous', plate: 'E-WASTE', fleet: 'HZ-6', color: '#d9534a', ink: '#1f0705', examples: 'Phones, bulbs', tip: 'Take it to a collection point. Tape over battery ends' },
+  { id: 'residual', name: 'Residual', plate: 'RESIDUAL', fleet: 'RS-7', color: '#8d7b68', ink: '#140f0a', examples: 'Diapers, tissues, ceramics', tip: 'Bag it and tie it shut, so nothing spills' },
 ]
 
 export const CATEGORY_BY_ID = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<

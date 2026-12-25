@@ -63,6 +63,21 @@ describe('history store', () => {
     expect(store.getSnapshot().examples).toMatchObject([{ embeddedBy: 'v2_main' }])
   })
 
+  it('deletes one scan with its lesson, and puts both back in place', async () => {
+    const store = await memoryStore()
+    const a = store.add(scan({ source: 'person' }))
+    const b = store.add(scan({ source: 'person', final: 'glass' }))
+    const c = store.add(scan({ source: 'person', final: 'metal' }))
+    const removed = store.remove(b.id)
+    expect(store.getSnapshot().scans.map((s) => s.id)).toEqual([c.id, a.id])
+    expect(store.getSnapshot().examples.map((e) => e.scanId)).toEqual([a.id, c.id])
+    store.restore(removed!)
+    store.restore(removed!)
+    expect(store.getSnapshot().scans.map((s) => s.id)).toEqual([c.id, b.id, a.id])
+    expect(store.getSnapshot().examples.map((e) => e.scanId)).toEqual([a.id, b.id, c.id])
+    expect(store.remove(1)).toBeNull()
+  })
+
   it('clears scans and lessons separately', async () => {
     const store = await memoryStore()
     store.add(scan({ source: 'person' }))

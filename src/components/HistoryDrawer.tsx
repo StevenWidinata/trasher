@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { CATEGORIES, CATEGORY_BY_ID, EMPTY_COUNTS, type CategoryId, type Counts } from '../data/categories'
 import { describeSort } from '../history/describe'
-import type { HistorySnapshot } from '../history/store'
+import type { HistorySnapshot, RemovedScan } from '../history/store'
 import type { ScanRecord, SortSource } from '../history/types'
+import { CloseIcon, TrashIcon } from './icons'
 
 interface HistoryDrawerProps {
   open: boolean
@@ -11,6 +12,8 @@ interface HistoryDrawerProps {
   onClose: () => void
   history: HistorySnapshot
   onRelabel: (id: number, label: CategoryId) => void
+  onDelete: (id: number) => RemovedScan | null
+  onRestore: (removed: RemovedScan) => void
   onClearScans: () => void
   onClearLessons: () => void
   onExport: () => void
@@ -35,14 +38,6 @@ function dayLabel(at: number, now: Date): string {
   if (at >= start) return 'Today'
   if (at >= start - 86_400_000) return 'Yesterday'
   return d.getFullYear() === now.getFullYear() ? dayFmt.format(d) : yearFmt.format(d)
-}
-
-function CloseIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  )
 }
 
 /** A destructive action that asks once, in place, instead of a browser dialog. */
@@ -111,6 +106,8 @@ export function HistoryDrawer({
   onClose,
   history,
   onRelabel,
+  onDelete,
+  onRestore,
   onClearScans,
   onClearLessons,
   onExport,
@@ -120,6 +117,15 @@ export function HistoryDrawer({
   const [truck, setTruck] = useState<CategoryId | null>(null)
   const [source, setSource] = useState<SourceFilter>('all')
   const [shown, setShown] = useState(PAGE)
+  /** The last deleted scan, until the drawer closes. */
+  const [removed, setRemoved] = useState<RemovedScan | null>(null)
+  const undo = useRef<HTMLButtonElement>(null)
+  const scansHeading = useRef<HTMLHeadingElement>(null)
+
+  // The button that was pressed is gone with its row, so focus moves to the way back.
+  useEffect(() => {
+    if (removed) undo.current?.focus()
+  }, [removed])
 
   useEffect(() => {
     const d = dialog.current
@@ -160,7 +166,10 @@ export function HistoryDrawer({
       ref={dialog}
       className="drawer"
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        setRemoved(null)
+        onClose()
+      }}
       onClick={(e) => {
         // A click on the backdrop lands on the dialog element itself.
         if (e.target === e.currentTarget) onClose()
@@ -239,7 +248,7 @@ export function HistoryDrawer({
 
           <section aria-labelledby={`${titleId}-scans`}>
             <div className="scans-head">
-              <h3 className="panel-heading" id={`${titleId}-scans`}>
+              <h3 className="panel-heading" id={`${titleId}-scans`} ref={scansHeading} tabIndex={-1}>
                 {filtering ? `${filtered.length} of ${scans.length} scans` : 'Scans'}
               </h3>
               <div className="segmented" role="group" aria-label="How it was sorted">
@@ -282,7 +291,7 @@ export function HistoryDrawer({
                 {visible.map((r, i) => {
                   const day = dayLabel(r.at, now)
                   const newDay = i === 0 || dayLabel(visible[i - 1].at, now) !== day
-                  return <ScanRow key={r.id} record={r} day={day} showDay={newDay} onRelabel={onRelabel} />
+                  return <ScanRow key={r.id} record={r} day={day} showDay={newDay} onRelabel={onRelabel} onDelete={(id) => setRemoved(onDelete(id))} />
                 })}
               </ol>
             )}
@@ -294,6 +303,28 @@ export function HistoryDrawer({
           </section>
         </div>
 
+        <div className="undo" role="status">
+          {removed && (
+            <>
+              <p>
+                {CATEGORY_BY_ID[removed.record.final].name} scan deleted{removed.example ? ', with what it taught the station' : ''}
+              </p>
+              <button
+                ref={undo}
+                type="button"
+                className="btn btn-quiet btn-sm"
+                onClick={() => {
+                  onRestore(removed)
+                  setRemoved(null)
+                  scansHeading.current?.focus()
+                }}
+              >
+                Undo
+              </button>
+            </>
+          )}
+        </div>
+
         <footer className="drawer-foot">
           <button type="button" className="btn btn-quiet btn-sm" onClick={onExport} disabled={scans.length === 0}>
             Export CSV
@@ -302,7 +333,10 @@ export function HistoryDrawer({
             label="Clear history"
             question={`Delete all ${scans.length} scans and their photos? What it learned stays.`}
             confirm="Delete"
-            onConfirm={onClearScans}
+            onConfirm={() => {
+              setRemoved(null)
+              onClearScans()
+            }}
             disabled={scans.length === 0}
           />
         </footer>
@@ -316,11 +350,13 @@ function ScanRow({
   day,
   showDay,
   onRelabel,
+  onDelete,
 }: {
   record: ScanRecord
   day: string
   showDay: boolean
   onRelabel: (id: number, label: CategoryId) => void
+  onDelete: (id: number) => void
 }) {
   const selectId = useId()
   const at = new Date(r.at)
@@ -361,6 +397,14 @@ function ScanRow({
         <time className="scan-time" dateTime={at.toISOString()}>
           {clock.format(at)}
         </time>
+        <button
+          type="button"
+          className="icon-btn scan-delete"
+          onClick={() => onDelete(r.id)}
+          aria-label={`Delete the scan from ${day.toLowerCase()} at ${clock.format(at)}`}
+        >
+          <TrashIcon />
+        </button>
       </li>
     </>
   )

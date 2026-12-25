@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useCamera } from './camera/useCamera'
 import { DispatchPanel } from './components/DispatchPanel'
+import { SoundIcon } from './components/icons'
 import { HistoryDrawer } from './components/HistoryDrawer'
 import { TvMonitor } from './components/TvMonitor'
 import { Yard, type YardHandle } from './components/Yard'
@@ -11,6 +12,7 @@ import { LearningClassifier } from './learn/learning'
 import { throwItem } from './lib/throwItem'
 import { useMediaQuery } from './lib/useMediaQuery'
 import { useShortcuts } from './lib/useShortcuts'
+import { useSignals } from './lib/useSignals'
 import { registerServiceWorker } from './offline/register'
 import { OnnxClassifier, type Classification } from './scan/classifier'
 import { topGuesses } from './scan/guesses'
@@ -44,12 +46,17 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyOpenedAt, setHistoryOpenedAt] = useState(sessionStart)
 
+  const { on: soundOn, toggle: toggleSound, signal } = useSignals()
   const throwing = useRef(false)
   /** The record being moved to another truck. */
   const fixing = useRef<ScanRecord | null>(null)
   const [fixFrom, setFixFrom] = useState<CategoryId | null>(null)
 
   const { state, getItem, sortDone, pick, startFix: openFix, cancelFix: closeFix } = scanner
+
+  useEffect(() => {
+    if (state.phase === 'needs-pick') signal('asking')
+  }, [state.phase, signal])
 
   // This visit's sorts: the trucks' counters and the panel's list.
   const session = useMemo(() => saved.scans.filter((s) => s.at >= sessionStart), [saved.scans])
@@ -121,13 +128,16 @@ export default function App() {
       from && to ? throwItem({ from, to, image, color: category.color, reduced }) : Promise.resolve()
 
     flight
-      .then(() => yardRef.current?.run(verdict.category))
+      .then(() => {
+        signal('landed')
+        return yardRef.current?.run(verdict.category)
+      })
       .finally(() => {
         record()
         throwing.current = false
         sortDone()
       })
-  }, [state.phase, state.verdict, state.returnTo, getItem, reduced, sortDone])
+  }, [state.phase, state.verdict, state.returnTo, getItem, reduced, sortDone, signal])
 
   const fixable = last !== null && canFix(state.phase)
 
@@ -198,6 +208,16 @@ export default function App() {
           </p>
           <button
             type="button"
+            className="icon-btn"
+            aria-label="Sound and vibration"
+            title={soundOn ? 'Turn sound off' : 'Turn sound on'}
+            aria-pressed={soundOn}
+            onClick={toggleSound}
+          >
+            <SoundIcon on={soundOn} />
+          </button>
+          <button
+            type="button"
             className="btn btn-quiet"
             onClick={() => {
               setHistoryOpenedAt(Date.now())
@@ -253,6 +273,8 @@ export default function App() {
         onClose={() => setHistoryOpen(false)}
         history={saved}
         onRelabel={(id, label) => history.relabel(id, label)}
+        onDelete={(id) => history.remove(id)}
+        onRestore={(removed) => history.restore(removed)}
         onClearScans={() => history.clearScans()}
         onClearLessons={() => history.clearExamples()}
         onExport={() => import('./history/csv').then((m) => m.downloadCsv(history.getSnapshot().scans))}

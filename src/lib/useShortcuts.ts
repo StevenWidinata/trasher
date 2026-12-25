@@ -1,22 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { CATEGORIES, type CategoryId } from '../data/categories'
-
-const STORED = 'trasher.shortcuts'
-
-function readStored(): boolean {
-  try {
-    return localStorage.getItem(STORED) !== 'off'
-  } catch {
-    return true
-  }
-}
+import { useStoredSwitch } from './useStoredSwitch'
 
 /**
  * 1 to 7 send the item to a truck, W fixes the last sort. They can be turned
  * off, because single keys get in the way of speech input.
  */
 export function useShortcuts(onTruck: (id: CategoryId) => void, onFix: () => void): [boolean, () => void] {
-  const [on, setOn] = useState(readStored)
+  const [on, toggle] = useStoredSwitch('trasher.shortcuts')
 
   useEffect(() => {
     if (!on) return
@@ -32,17 +23,6 @@ export function useShortcuts(onTruck: (id: CategoryId) => void, onFix: () => voi
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [on, onTruck, onFix])
-
-  const toggle = useCallback(() => {
-    setOn((was) => {
-      try {
-        localStorage.setItem(STORED, was ? 'off' : 'on')
-      } catch {
-        // Not saved: it lasts until the tab closes.
-      }
-      return !was
-    })
-  }, [])
 
   return [on, toggle]
 }

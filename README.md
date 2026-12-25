@@ -25,6 +25,8 @@ Open the printed localhost URL and allow the camera. Camera access needs `localh
 
 While you hold an item, the square shows what the station thinks it is so far. On a computer, **1** to **7** pick a truck, **W** fixes the last sort and **Esc** cancels. Turn the keys off with **Shortcuts** above the list.
 
+The station plays a short sound (and vibrates, on phones that can) when an item lands and when it needs you to pick; the speaker button in the top bar turns both off. After each sort it shows a tip on how to throw the item away. Rules differ from place to place, so check yours.
+
 ## Status
 
 | Phase | What | State |
@@ -61,7 +63,7 @@ The dev server does not use it. To try it, run `npm run build` and `npm run prev
 
 ## History and learning
 
-Every sort is saved in the browser (IndexedDB): a small photo, the truck, how it got there (automatic, by hand, or moved), the station's guess and how sure it was. **History** in the top bar opens the list, with totals per truck, filters, a CSV export (no photos) and a button to clear it. Up to 2,000 scans are kept; the oldest go first. Nothing leaves the device.
+Every sort is saved in the browser (IndexedDB): a small photo, the truck, how it got there (automatic, by hand, or moved), the station's guess and how sure it was. **History** in the top bar opens the list, with totals per truck, filters, a CSV export (no photos) and a button to clear it. The bin next to a scan deletes it, along with what it taught the station, and **Undo** brings both back. Up to 2,000 scans are kept; the oldest go first. Nothing leaves the device.
 
 Items you sort by hand or move to another truck teach the station. It keeps the model's image features for each one, and when a new item looks almost the same as one of them, it leans towards the truck you chose. The HUD and the history say when that decided a sort ("using what you taught it"). **Forget what it learned** in the history resets it without touching the list.
 
