@@ -10,8 +10,10 @@ import type { ScanRecord } from './history/types'
 import { LearningClassifier } from './learn/learning'
 import { throwItem } from './lib/throwItem'
 import { useMediaQuery } from './lib/useMediaQuery'
+import { useShortcuts } from './lib/useShortcuts'
 import { registerServiceWorker } from './offline/register'
 import { OnnxClassifier, type Classification } from './scan/classifier'
+import { topGuesses } from './scan/guesses'
 import { canFix, canPick } from './scan/machine'
 import { useScanner } from './scan/useScanner'
 
@@ -169,6 +171,20 @@ export default function App() {
   )
 
   const pickable = canPick(state.phase)
+  const onTruckKey = useCallback(
+    (id: CategoryId) => {
+      if (pickable && id !== fixFrom) onPick(id)
+    },
+    [pickable, fixFrom, onPick],
+  )
+  const onFixKey = useCallback(() => {
+    if (fixable) startFix()
+  }, [fixable, startFix])
+  const [shortcuts, toggleShortcuts] = useShortcuts(onTruckKey, onFixKey)
+  // Touch screens have no keys to show.
+  const hasKeyboard = useMediaQuery('(hover: hover) and (pointer: fine)')
+
+  const result = scanner.item?.result ?? null
 
   return (
     <div className="app">
@@ -203,6 +219,10 @@ export default function App() {
           videoRef={videoRef}
           reticleRef={reticleRef}
           onRecalibrate={scanner.recalibrate}
+          guess={state.phase === 'locked' ? result : null}
+          suggestions={state.phase === 'needs-pick' ? topGuesses(result?.scores) : []}
+          onPick={onPick}
+          showKeys={shortcuts && hasKeyboard}
         />
         <DispatchPanel
           scan={state}
@@ -214,6 +234,9 @@ export default function App() {
           onPick={onPick}
           onFix={startFix}
           onCancelFix={cancelFix}
+          hasKeyboard={hasKeyboard}
+          shortcuts={shortcuts}
+          onToggleShortcuts={toggleShortcuts}
         />
       </main>
       <Yard

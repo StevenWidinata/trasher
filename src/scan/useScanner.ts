@@ -159,6 +159,8 @@ export function useScanner(
   useEffect(() => {
     if (state.phase !== 'locked') return
     looks.current.clear()
+    // The last item's answer must not show up as a guess about this one.
+    setItem(null)
     let stopped = false
     let timer = 0
     const look = async () => {

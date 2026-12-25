@@ -3,6 +3,7 @@ import { describeSort } from '../history/describe'
 import type { ScanRecord } from '../history/types'
 import type { ModelStatus } from '../scan/classifier'
 import { canPick, type ScanState } from '../scan/machine'
+import { TruckKey } from './TruckKey'
 
 interface DispatchPanelProps {
   scan: ScanState
@@ -18,6 +19,10 @@ interface DispatchPanelProps {
   onPick: (id: CategoryId) => void
   onFix: () => void
   onCancelFix: () => void
+  /** A device with a mouse, so most likely a keyboard too. */
+  hasKeyboard: boolean
+  shortcuts: boolean
+  onToggleShortcuts: () => void
 }
 
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -32,11 +37,15 @@ export function DispatchPanel({
   onPick,
   onFix,
   onCancelFix,
+  hasKeyboard,
+  shortcuts,
+  onToggleShortcuts,
 }: DispatchPanelProps) {
   // Waiting for the person to tap the right truck (not the throw that follows).
   const fixing = scan.phase === 'correcting'
   const asking = scan.phase === 'needs-pick'
   const enabled = canPick(scan.phase)
+  const showKeys = shortcuts && hasKeyboard
 
   return (
     <aside className="panel" aria-label="Dispatch">
@@ -64,8 +73,14 @@ export function DispatchPanel({
               className="btn btn-quiet btn-sm readout-fix"
               onClick={fixing ? onCancelFix : onFix}
               disabled={!fixing && !fixable}
+              aria-keyshortcuts={shortcuts ? (fixing ? 'Escape' : 'W') : undefined}
             >
               {fixing ? 'Cancel' : 'Wrong truck?'}
+              {showKeys && (
+                <kbd className="key" aria-hidden="true">
+                  {fixing ? 'Esc' : 'W'}
+                </kbd>
+              )}
             </button>
           </div>
         ) : (
@@ -82,19 +97,27 @@ export function DispatchPanel({
       )}
 
       <div className="picker" data-asking={asking || fixing || undefined}>
-        <h2 className="panel-heading" id="picker-heading">
-          {fixing ? 'Pick the right truck' : asking ? 'Pick the truck for this item' : 'Sort by hand'}
-        </h2>
+        <div className="picker-head">
+          <h2 className="panel-heading" id="picker-heading">
+            {fixing ? 'Pick the right truck' : asking ? 'Pick the truck for this item' : 'Sort by hand'}
+          </h2>
+          {hasKeyboard && (
+            <button type="button" className="picker-keys" aria-pressed={shortcuts} onClick={onToggleShortcuts}>
+              Shortcuts <span aria-hidden="true">{shortcuts ? 'on' : 'off'}</span>
+            </button>
+          )}
+        </div>
         <ul className="picker-list" aria-labelledby="picker-heading">
-          {CATEGORIES.map((c) => (
+          {CATEGORIES.map((c, i) => (
             <li key={c.id}>
               <button
                 type="button"
                 className="picker-row"
                 onClick={() => onPick(c.id)}
                 disabled={!enabled || fixFrom === c.id}
+                aria-keyshortcuts={shortcuts ? String(i + 1) : undefined}
               >
-                <span className="swatch" style={{ background: c.color }} />
+                <TruckKey category={c} showKey={showKeys} />
                 <span className="picker-name">{c.name}</span>
                 <span className="picker-examples">{c.examples}</span>
               </button>

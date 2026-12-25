@@ -372,6 +372,39 @@ select {
   transition: transform 100ms linear;
 }
 
+/* The countdown is over: make room for the guesses. */
+.tv-screen[data-phase='needs-pick'] .reticle-progress {
+  display: none;
+}
+
+/* What the station sees so far, on the scan square's lower edge. */
+.reticle-guess {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  white-space: nowrap;
+  color: var(--text);
+  background: rgb(10 10 11 / 0.8);
+}
+
+.reticle-guess-pct,
+.suggest-pct {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
 .tv-screen[data-phase='detecting'] .reticle,
 .tv-screen[data-phase='calibrating'] .reticle {
   color: rgb(237 237 237 / 0.7);
@@ -445,13 +478,55 @@ select {
   border-radius: 2px;
 }
 
-.tv-status {
+.tv-foot {
   position: absolute;
   z-index: 2;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  max-width: calc(100% - 24px);
+  inset: auto 12px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.suggest {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.suggest-btn {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  background: var(--raised);
+  box-shadow:
+    inset 0 0 0 1px var(--hairline-strong),
+    0 4px 12px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    transform 150ms var(--ease);
+}
+
+.suggest-btn:hover {
+  background: #343438;
+}
+
+.suggest-btn:active {
+  transform: scale(0.97);
+}
+
+.tv-status {
+  max-width: 100%;
   padding: 6px 14px;
   border-radius: 8px;
   font-size: 15px;
@@ -582,6 +657,33 @@ select {
   border-radius: 2px;
 }
 
+/* A key cap in the truck's colour: the number that sends an item there. */
+.truck-key {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.22);
+}
+
+.key {
+  margin-left: 8px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-2);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+
 .readout[data-fixing] .panel-heading {
   color: var(--warn);
 }
@@ -657,6 +759,37 @@ select {
   color: var(--text-3);
 }
 
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.picker-head .panel-heading {
+  margin: 0;
+}
+
+.picker-keys {
+  height: 24px;
+  margin-right: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+.picker-keys:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+
 .picker-list {
   list-style: none;
   padding: 0;
@@ -670,8 +803,8 @@ select {
   height: 36px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
+  gap: 8px;
+  padding: 0 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -710,6 +843,10 @@ select {
 
 .picker[data-asking] .picker-row {
   background: var(--raised);
+}
+
+.picker[data-asking] .picker-examples {
+  color: var(--text-2);
 }
 
 .picker[data-asking] .picker-row:hover {
@@ -1365,6 +1502,42 @@ html:has(.drawer[open]) {
     font-size: 14px;
     white-space: normal;
     width: max-content;
+  }
+
+  .reticle-guess {
+    padding: 2px 8px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  /* Side by side, so the item stays in view. */
+  .suggest {
+    width: 100%;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 112px);
+  }
+
+  .suggest-btn {
+    height: auto;
+    min-height: 56px;
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: center;
+    gap: 0 8px;
+    padding: 6px 8px;
+    font-size: 13px;
+    line-height: 16px;
+    text-align: left;
+  }
+
+  .suggest-pct {
+    grid-column: 2;
+    font-size: 12px;
+  }
+
+  .tv-foot {
+    gap: 8px;
   }
 
   .reticle-corner {

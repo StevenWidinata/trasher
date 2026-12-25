@@ -19,9 +19,11 @@ Open the printed localhost URL and allow the camera. Camera access needs `localh
 
 1. The station reads the empty scan square for about a second (calibration).
 2. When something enters the square, the station zooms in on what changed and looks at it several times a second, averaging the looks. Two sure looks that agree send the item to its truck.
-3. If the looks do not settle it, the station decides after the item was held still for 0.7 s in total (a wobble only pauses the count), or after 1.8 s at most. If it is at least 60% sure, the item goes to its truck. If not, you pick the truck, either from the list or by tapping a truck.
+3. If the looks do not settle it, the station decides after the item was held still for 0.7 s in total (a wobble only pauses the count), or after 1.8 s at most. If it is at least 60% sure, the item goes to its truck. If not, it offers its best guesses to tap; you can also pick from the list or tap a truck.
 4. Take the item away to scan the next one.
 5. If it went into the wrong truck, press **Wrong truck?** and tap the right one. The item flies over, and the station learns from it.
+
+While you hold an item, the square shows what the station thinks it is so far. On a computer, **1** to **7** pick a truck, **W** fixes the last sort and **Esc** cancels. Turn the keys off with **Shortcuts** above the list.
 
 ## Status
 

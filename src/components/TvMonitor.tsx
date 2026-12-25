@@ -1,8 +1,10 @@
 import { useEffect, type Ref, type RefObject } from 'react'
 import type { CameraState } from '../camera/useCamera'
-import { CATEGORY_BY_ID } from '../data/categories'
-import type { ModelStatus } from '../scan/classifier'
+import { CATEGORY_BY_ID, type CategoryId } from '../data/categories'
+import type { Classification, ModelStatus } from '../scan/classifier'
+import type { Guess } from '../scan/guesses'
 import type { ScanState } from '../scan/machine'
+import { TruckKey } from './TruckKey'
 
 interface TvMonitorProps {
   camera: CameraState
@@ -12,7 +14,17 @@ interface TvMonitorProps {
   videoRef: RefObject<HTMLVideoElement | null>
   reticleRef: Ref<HTMLDivElement>
   onRecalibrate: () => void
+  /** What the station makes of the item so far, while it is held. */
+  guess: Classification | null
+  /** The likeliest trucks, offered when the station is unsure. */
+  suggestions: readonly Guess[]
+  onPick: (id: CategoryId) => void
+  showKeys: boolean
 }
+
+/** A guess weaker than this changes too often to be worth showing. */
+const GUESS_MIN = 0.4
+const percent = (p: number) => `${Math.round(p * 100)}%`
 
 const CAMERA_PROBLEMS: Partial<Record<CameraState['status'], { title: string; body: string; retry: boolean }>> = {
   denied: {
@@ -47,7 +59,7 @@ const CAMERA_PROBLEMS: Partial<Record<CameraState['status'], { title: string; bo
   },
 }
 
-function statusLine(scan: ScanState, cameraReady: boolean, modelReady: boolean): string {
+function statusLine(scan: ScanState, cameraReady: boolean, modelReady: boolean, suggesting: boolean): string {
   if (scan.phase === 'correcting') return 'Tap the truck the last item belongs in'
   if (!cameraReady) return 'Waiting for the camera…'
   switch (scan.phase) {
@@ -62,6 +74,7 @@ function statusLine(scan: ScanState, cameraReady: boolean, modelReady: boolean):
     case 'classifying':
       return 'Looking at the item…'
     case 'needs-pick':
+      if (suggesting) return 'Not sure. Tap the best match, or pick a truck'
       return modelReady ? 'Not sure what this is. Pick its truck' : 'Pick the truck for this item'
     case 'throwing':
       if (!scan.verdict) return 'Sorting'
@@ -83,7 +96,19 @@ const PHASE_LABEL: Record<ScanState['phase'], string> = {
   correcting: 'Fixing',
 }
 
-export function TvMonitor({ camera, scan, fps, model, videoRef, reticleRef, onRecalibrate }: TvMonitorProps) {
+export function TvMonitor({
+  camera,
+  scan,
+  fps,
+  model,
+  videoRef,
+  reticleRef,
+  onRecalibrate,
+  guess,
+  suggestions,
+  onPick,
+  showKeys,
+}: TvMonitorProps) {
   const ready = camera.status === 'ready' && camera.stream !== null
   const problem = CAMERA_PROBLEMS[camera.status]
 
@@ -97,7 +122,8 @@ export function TvMonitor({ camera, scan, fps, model, videoRef, reticleRef, onRe
   const verdict = scan.verdict ? CATEGORY_BY_ID[scan.verdict.category] : null
   const reticleColor =
     (scan.phase === 'throwing' || scan.phase === 'cooldown') && verdict ? verdict.color : undefined
-  const line = statusLine(scan, ready, model.state === 'ready')
+  const line = statusLine(scan, ready, model.state === 'ready', suggestions.length > 0)
+  const guessed = guess?.category && guess.confidence >= GUESS_MIN ? CATEGORY_BY_ID[guess.category] : null
 
   return (
     <section className="tv" aria-label="Scan station">
@@ -123,6 +149,13 @@ export function TvMonitor({ camera, scan, fps, model, videoRef, reticleRef, onRe
               <span className="reticle-corner" data-c="tr" />
               <span className="reticle-corner" data-c="bl" />
               <span className="reticle-corner" data-c="br" />
+              {guessed && guess && (
+                <span className="reticle-guess">
+                  <span className="hud-swatch" style={{ background: guessed.color }} />
+                  {guessed.name}
+                  <span className="reticle-guess-pct">{percent(guess.confidence)}</span>
+                </span>
+              )}
               <span className="reticle-progress" style={{ transform: `scaleX(${scan.lockProgress})` }} />
             </div>
 
@@ -157,9 +190,25 @@ export function TvMonitor({ camera, scan, fps, model, videoRef, reticleRef, onRe
           </>
         )}
 
-        <p className="tv-status" role="status" aria-live="polite">
-          {ready ? line : camera.status === 'requesting' ? 'Starting the camera…' : ''}
-        </p>
+        <div className="tv-foot">
+          {ready && suggestions.length > 0 && (
+            <div className="suggest" role="group" aria-label="The station’s best guesses">
+              {suggestions.map((g) => {
+                const c = CATEGORY_BY_ID[g.category]
+                return (
+                  <button key={c.id} type="button" className="suggest-btn" onClick={() => onPick(c.id)}>
+                    <TruckKey category={c} showKey={showKeys} />
+                    {c.name}
+                    <span className="suggest-pct">{percent(g.confidence)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <p className="tv-status" role="status" aria-live="polite">
+            {ready ? line : camera.status === 'requesting' ? 'Starting the camera…' : ''}
+          </p>
+        </div>
 
         {problem && (
           <div className="tv-problem">
