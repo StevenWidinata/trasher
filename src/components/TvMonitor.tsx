@@ -4,6 +4,7 @@ import { CATEGORY_BY_ID, type CategoryId } from '../data/categories'
 import type { Classification, ModelStatus } from '../scan/classifier'
 import type { Guess } from '../scan/guesses'
 import type { ScanState } from '../scan/machine'
+import { FlipIcon, LightIcon } from './icons'
 import { TruckKey } from './TruckKey'
 
 interface TvMonitorProps {
@@ -20,6 +21,9 @@ interface TvMonitorProps {
   suggestions: readonly Guess[]
   onPick: (id: CategoryId) => void
   showKeys: boolean
+  dark: boolean
+  /** A phone or tablet: one button to switch sides instead of a list of lenses. */
+  touch: boolean
 }
 
 /** A guess weaker than this changes too often to be worth showing. */
@@ -108,6 +112,8 @@ export function TvMonitor({
   suggestions,
   onPick,
   showKeys,
+  dark,
+  touch,
 }: TvMonitorProps) {
   const ready = camera.status === 'ready' && camera.stream !== null
   const problem = CAMERA_PROBLEMS[camera.status]
@@ -170,7 +176,11 @@ export function TvMonitor({
                   {model.lastMs !== null && <span className="hud-muted">{model.lastMs} ms</span>}
                 </>
               ) : (
-                <span className="hud-muted">{model.state === 'loading' ? 'Model loading' : 'No model'}</span>
+                <span className="hud-muted">{model.state === 'failed'
+                    ? 'No model'
+                    : model.total
+                      ? `Model ${Math.floor((model.loaded / model.total) * 100)}%`
+                      : 'Model loading'}</span>
               )}
               <span className="hud-muted">{fps} fps</span>
             </div>
@@ -191,6 +201,9 @@ export function TvMonitor({
         )}
 
         <div className="tv-foot">
+          <p className="tv-dark" role="status">
+            {ready && dark ? 'It is too dark to see well. Turn on a light' : ''}
+          </p>
           {/* Phones only: there the panel with the same tip is below the trucks. */}
           {ready && scan.phase === 'cooldown' && verdict && <p className="tv-tip">{verdict.tip}</p>}
           {ready && suggestions.length > 0 && (
@@ -232,7 +245,31 @@ export function TvMonitor({
         <span className="tv-name">Scan station</span>
 
         <div className="tv-controls">
-          {camera.devices.length > 1 && (
+          {camera.light !== null && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-icon"
+              aria-label="Camera light"
+              aria-pressed={camera.light}
+              // The light changes how the empty square looks, so the station learns it again.
+              onClick={() => camera.toggleLight().then(onRecalibrate)}
+              disabled={!ready || scan.phase === 'throwing'}
+            >
+              <LightIcon />
+            </button>
+          )}
+          {touch && camera.devices.length > 1 && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-icon"
+              aria-label={camera.mirrored ? 'Use the back camera' : 'Use the front camera'}
+              onClick={camera.flip}
+              disabled={!ready || scan.phase === 'throwing'}
+            >
+              <FlipIcon />
+            </button>
+          )}
+          {!touch && camera.devices.length > 1 && (
             <label className="field">
               <span className="visually-hidden">Camera</span>
               <select

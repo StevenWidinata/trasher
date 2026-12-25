@@ -96,6 +96,8 @@ def main() -> None:
     meta = {
         # Lessons in the app belong to one model: this tells them apart.
         "id": args.run,
+        # For the download bar: a compressed download does not say how big the file is.
+        "bytes": fp16.stat().st_size,
         "model": ckpt["model"],
         "input": {"name": "image", "size": size, "layout": "NCHW", "range": "0..1 RGB"},
         "outputs": {"logits": len(TARGETS), "embedding": int(ref_emb.shape[1])},

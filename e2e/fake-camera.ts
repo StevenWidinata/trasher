@@ -7,6 +7,11 @@ declare global {
   interface Window {
     /** Puts the test item in front of the fake camera, or takes it away. */
     __showItem?: (on: boolean) => void
+    /** How much of the light is gone, 0..1. */
+    __darkness?: number
+    /** What the page asked the camera for. */
+    __asked?: MediaStreamConstraints[]
+    __light?: boolean
   }
 }
 
@@ -14,10 +19,12 @@ declare global {
  * Replaces the camera with a canvas the test controls: an empty desk, and
  * the item in the middle of the frame when `showItem(page, true)` is called.
  * `size` is the item's longest side as a share of the frame's height.
+ * `guide` leaves the first-visit guide in place, and `phone` adds a second camera and a light.
  * Unlike a looping video file, the item appears exactly when the test wants.
  */
-export async function useFakeCamera(page: Page, { image = CAN, size = 0.5 } = {}): Promise<void> {
-  await page.addInitScript(({ src, share }) => {
+export async function useFakeCamera(page: Page, { image = CAN, size = 0.5, guide = false, phone = false } = {}): Promise<void> {
+  await page.addInitScript(({ src, share, guide, phone }) => {
+    if (!guide) localStorage.setItem('trasher.first-visit', 'off')
     const W = 640
     const H = 480
     const canvas = document.createElement('canvas')
@@ -53,14 +60,36 @@ export async function useFakeCamera(page: Page, { image = CAN, size = 0.5 } = {}
         const h = item.naturalHeight * scale
         ctx.drawImage(item, (W - w) / 2, (H - h) / 2, w, h)
       }
+      if (window.__darkness) {
+        ctx.fillStyle = `rgb(0 0 0 / ${window.__darkness})`
+        ctx.fillRect(0, 0, W, H)
+      }
     }
     draw()
     // Headless pages still run timers; a canvas stream only sends frames that were drawn.
     setInterval(draw, 1000 / 30)
 
     const stream = canvas.captureStream(30)
-    navigator.mediaDevices.getUserMedia = async () => stream.clone()
-  }, { src: image, share: size })
+    window.__asked = []
+    navigator.mediaDevices.getUserMedia = async (asked) => {
+      window.__asked!.push(asked!)
+      const copy = stream.clone()
+      if (phone) {
+        const facingMode = ((asked!.video as MediaTrackConstraints).facingMode as { ideal: string }).ideal
+        const track = copy.getVideoTracks()[0]
+        track.getSettings = () => ({ facingMode, deviceId: facingMode })
+        track.getCapabilities = () => (facingMode === 'environment' ? ({ torch: true } as MediaTrackCapabilities) : {})
+        track.applyConstraints = async (c) => {
+          window.__light = (c!.advanced![0] as { torch: boolean }).torch
+        }
+      }
+      return copy
+    }
+    if (phone) {
+      const cams = ['environment', 'user'].map((id) => ({ kind: 'videoinput', deviceId: id, label: id, groupId: '' }))
+      navigator.mediaDevices.enumerateDevices = async () => cams as MediaDeviceInfo[]
+    }
+  }, { src: image, share: size, guide, phone })
 }
 
 export async function showItem(page: Page, on: boolean): Promise<void> {

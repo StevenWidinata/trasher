@@ -1,5 +1,6 @@
 {
   "id": "v2_main",
+  "bytes": 55759729,
   "model": "convnext_tiny.dinov3_lvd1689m",
   "input": {
     "name": "image",

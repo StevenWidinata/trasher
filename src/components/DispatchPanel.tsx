@@ -25,6 +25,7 @@ interface DispatchPanelProps {
   onToggleShortcuts: () => void
 }
 
+const megabytes = (bytes: number) => Math.round(bytes / 1e6)
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 export function DispatchPanel({
@@ -90,11 +91,28 @@ export function DispatchPanel({
       </div>
 
       {model.state !== 'ready' && (
-        <p className="model-note" role="status">
-          {model.state === 'loading'
-            ? 'Loading the recognition model, a 56 MB download the first time. Until it is ready, the station asks you for each item.'
-            : `The recognition model did not load: ${model.message}. The station asks you for each item until you reload the page.`}
-        </p>
+        <div className="model-note">
+          <p role="status">
+            {model.state === 'loading'
+              ? 'Loading the recognition model, a 56 MB download the first time. Until it is ready, the station asks you for each item.'
+              : `The recognition model did not load: ${model.message}. The station asks you for each item until you reload the page.`}
+          </p>
+          {model.state === 'loading' && model.total !== null && (
+            <div className="download">
+              <div
+                className="download-track"
+                role="progressbar"
+                aria-label="Model download"
+                aria-valuenow={Math.floor((model.loaded / model.total) * 100)}
+              >
+                <span style={{ transform: `scaleX(${model.loaded / model.total})` }} />
+              </div>
+              <span className="download-figures">
+                {model.loaded < model.total ? `${megabytes(model.loaded)} of ${megabytes(model.total)} MB` : 'Starting it up'}
+              </span>
+            </div>
+          )}
+        </div>
       )}
 
       <div className="picker" data-asking={asking || fixing || undefined}>

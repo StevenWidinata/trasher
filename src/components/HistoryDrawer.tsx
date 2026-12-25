@@ -11,6 +11,8 @@ interface HistoryDrawerProps {
   openedAt: number
   onClose: () => void
   history: HistorySnapshot
+  /** The model in use, once loaded; lessons taught to another one do not count. */
+  modelId: string | null
   onRelabel: (id: number, label: CategoryId) => void
   onDelete: (id: number) => RemovedScan | null
   onRestore: (removed: RemovedScan) => void
@@ -105,6 +107,7 @@ export function HistoryDrawer({
   openedAt,
   onClose,
   history,
+  modelId,
   onRelabel,
   onDelete,
   onRestore,
@@ -135,6 +138,7 @@ export function HistoryDrawer({
   }, [open])
 
   const { scans, examples, status } = history
+  const inUse = modelId === null ? examples.length : examples.filter((e) => e.embeddedBy === modelId).length
 
   const totals = useMemo(() => {
     const c: Counts = { ...EMPTY_COUNTS }
@@ -235,7 +239,9 @@ export function HistoryDrawer({
                 : `The station sorted ${totals.auto} ${totals.auto === 1 ? 'item' : 'items'} on its own and you moved ${totals.moved} of them.`}{' '}
               {examples.length === 0
                 ? 'Items you sort by hand or move to another truck teach it, on this device only.'
-                : `It now learns from ${examples.length} ${examples.length === 1 ? 'item' : 'items'} you sorted by hand or moved: when a new item looks like one of them, it leans towards your choice.`}
+                : inUse === 0
+                  ? 'What you taught it was for an earlier model, so it starts learning afresh from the next item you sort by hand or move.'
+                  : `It now learns from ${inUse} ${inUse === 1 ? 'item' : 'items'} you sorted by hand or moved: when a new item looks like one of them, it leans towards your choice.`}
             </p>
             <ConfirmAction
               label="Forget what it learned"

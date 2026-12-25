@@ -34,3 +34,28 @@ export function SoundIcon({ on }: { on: boolean }) {
     </svg>
   )
 }
+
+export function HelpIcon() {
+  return (
+    <svg {...line} width={18} height={18}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8M12 17h.01" />
+    </svg>
+  )
+}
+
+export function FlipIcon() {
+  return (
+    <svg {...line} width={18} height={18}>
+      <path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5" />
+    </svg>
+  )
+}
+
+export function LightIcon() {
+  return (
+    <svg {...line} width={18} height={18}>
+      <path d="M7 4h10v3l-2.5 4v9h-5v-9L7 7V4ZM7 7h10M12 13.5v1.5" />
+    </svg>
+  )
+}

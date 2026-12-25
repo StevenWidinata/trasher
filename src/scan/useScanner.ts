@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, 
 import type { CategoryId } from '../data/categories'
 import type { Classification, Classifier } from './classifier'
 import { reticleInVideo } from './geometry'
+import { brightness, isDark } from './light'
 import { Looks } from './looks'
 import { initialScanState, scanReducer, type ScanState } from './machine'
 import { PresenceDetector, SAMPLE, WHOLE } from './presence'
@@ -32,6 +33,8 @@ export interface Scanner {
   state: ScanState
   /** Measured sampling rate, for the HUD. */
   fps: number
+  /** The whole picture is too dark to judge an item. */
+  dark: boolean
   /** The item that is being sorted; null for a hand sort with nothing in the frame. */
   item: ScannedItem | null
   /** The latest item, read at the moment it is called (the classification may land mid-throw). */
@@ -66,6 +69,7 @@ export function useScanner(
 ): Scanner {
   const [state, dispatch] = useReducer(scanReducer, initialScanState)
   const [fps, setFps] = useState(0)
+  const [dark, setDark] = useState(false)
   const [item, setItemState] = useState<ScannedItem | null>(null)
   const itemRef = useRef<ScannedItem | null>(null)
   const seq = useRef(0)
@@ -125,6 +129,31 @@ export function useScanner(
     let timer = 0
     let frames = 0
     let windowStart = performance.now()
+    const whole = document.createElement('canvas')
+    whole.width = 32
+    whole.height = 18
+    let wasDark = false
+    let darkFor = 0
+    let coverage = 0
+
+    /** Once a second, and on every frame while it is dark. Two in a row before warning: cameras start dark and brighten up. */
+    const checkLight = () => {
+      const video = videoRef.current
+      const ctx = whole.getContext('2d', { willReadFrequently: true })
+      if (!ctx || !video || video.readyState < 2) return
+      ctx.drawImage(video, 0, 0, whole.width, whole.height)
+      const now = isDark(brightness(ctx.getImageData(0, 0, whole.width, whole.height).data), wasDark)
+      darkFor = now ? darkFor + 1 : 0
+      const next = darkFor >= 2
+      const phase = phaseRef.current
+      // The light came on and nearly the whole square changed: that is the room, not an item.
+      if (wasDark && !next && coverage > 0.9 && phase !== 'throwing' && phase !== 'correcting') {
+        detector.current.recalibrate()
+        dispatch({ type: 'RECALIBRATE' })
+      }
+      wasDark = next
+      setDark(next)
+    }
 
     const tick = () => {
       const ctx = grab(canvas, SAMPLE)
@@ -138,7 +167,12 @@ export function useScanner(
           const reading = detector.current.push(luma)
           if (reading) {
             motion.current = reading.motion
-            dispatch({ type: 'FRAME', present: reading.present, steady: reading.steady, now: performance.now() })
+            coverage = reading.coverage
+            // The light coming on must be noticed before it passes for an item.
+            if (wasDark) checkLight()
+            if (detector.current.isCalibrated) {
+              dispatch({ type: 'FRAME', present: reading.present, steady: reading.steady, now: performance.now() })
+            }
           }
         }
         frames++
@@ -148,12 +182,13 @@ export function useScanner(
         setFps(Math.round((frames * 1000) / (now - windowStart)))
         frames = 0
         windowStart = now
+        checkLight()
       }
       timer = window.setTimeout(tick, 1000 / SAMPLE_FPS)
     }
     tick()
     return () => window.clearTimeout(timer)
-  }, [cameraReady, grab])
+  }, [cameraReady, grab, videoRef])
 
   // Look at the item again and again while it is held, and sort it as soon as the looks agree.
   useEffect(() => {
@@ -245,5 +280,5 @@ export function useScanner(
   const startFix = useCallback(() => dispatch({ type: 'FIX_START' }), [])
   const cancelFix = useCallback(() => dispatch({ type: 'FIX_CANCEL' }), [])
 
-  return { state, fps, item, getItem, pick, sortDone, recalibrate, startFix, cancelFix }
+  return { state, fps, dark, item, getItem, pick, sortDone, recalibrate, startFix, cancelFix }
 }

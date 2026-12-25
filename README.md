@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open the printed localhost URL and allow the camera. Camera access needs `localhost` or an `https` page.
+Open the printed localhost URL, press **Start the camera** and allow it. Camera access needs `localhost` or an `https` page.
 
 ## How a scan works
 
@@ -24,6 +24,8 @@ Open the printed localhost URL and allow the camera. Camera access needs `localh
 5. If it went into the wrong truck, press **Wrong truck?** and tap the right one. The item flies over, and the station learns from it.
 
 While you hold an item, the square shows what the station thinks it is so far. On a computer, **1** to **7** pick a truck, **W** fixes the last sort and **Esc** cancels. Turn the keys off with **Shortcuts** above the list.
+
+The first visit starts with a short guide; the question mark in the top bar brings it back. The station warns you when the picture is too dark. On phones there are buttons for the front and back camera and, where the browser allows it, the camera's light.
 
 The station plays a short sound (and vibrates, on phones that can) when an item lands and when it needs you to pick; the speaker button in the top bar turns both off. After each sort it shows a tip on how to throw the item away. Rules differ from place to place, so check yours.
 

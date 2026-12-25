@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useCamera } from './camera/useCamera'
 import { DispatchPanel } from './components/DispatchPanel'
-import { SoundIcon } from './components/icons'
+import { HelpIcon, SoundIcon } from './components/icons'
+import { Guide } from './components/Guide'
 import { HistoryDrawer } from './components/HistoryDrawer'
 import { TvMonitor } from './components/TvMonitor'
 import { Yard, type YardHandle } from './components/Yard'
@@ -11,6 +12,7 @@ import type { ScanRecord } from './history/types'
 import { LearningClassifier } from './learn/learning'
 import { throwItem } from './lib/throwItem'
 import { useMediaQuery } from './lib/useMediaQuery'
+import { useStoredSwitch } from './lib/useStoredSwitch'
 import { useShortcuts } from './lib/useShortcuts'
 import { useSignals } from './lib/useSignals'
 import { registerServiceWorker } from './offline/register'
@@ -34,7 +36,10 @@ function aboveHopper(hopper: DOMRect): DOMRect {
 }
 
 export default function App() {
-  const camera = useCamera()
+  // The guide comes before the browser's camera question, so people know what they are allowing.
+  const [firstVisit, endFirstVisit] = useStoredSwitch('trasher.first-visit')
+  const [guideOpen, setGuideOpen] = useState(firstVisit)
+  const camera = useCamera(!firstVisit)
   const videoRef = useRef<HTMLVideoElement>(null)
   const reticleRef = useRef<HTMLDivElement>(null)
   const yardRef = useRef<YardHandle>(null)
@@ -193,6 +198,7 @@ export default function App() {
   const [shortcuts, toggleShortcuts] = useShortcuts(onTruckKey, onFixKey)
   // Touch screens have no keys to show.
   const hasKeyboard = useMediaQuery('(hover: hover) and (pointer: fine)')
+  const touch = useMediaQuery('(hover: none) and (pointer: coarse)')
 
   const result = scanner.item?.result ?? null
 
@@ -206,6 +212,16 @@ export default function App() {
           <p className="topbar-meta">
             <span className="tabular">{session.length}</span> sorted
           </p>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="How to scan"
+            title="How to scan"
+            aria-haspopup="dialog"
+            onClick={() => setGuideOpen(true)}
+          >
+            <HelpIcon />
+          </button>
           <button
             type="button"
             className="icon-btn"
@@ -243,6 +259,8 @@ export default function App() {
           suggestions={state.phase === 'needs-pick' ? topGuesses(result?.scores) : []}
           onPick={onPick}
           showKeys={shortcuts && hasKeyboard}
+          dark={scanner.dark}
+          touch={touch}
         />
         <DispatchPanel
           scan={state}
@@ -267,11 +285,20 @@ export default function App() {
         asking={state.phase === 'needs-pick' || state.phase === 'correcting'}
         fixFrom={fixFrom}
       />
+      <Guide
+        open={guideOpen}
+        first={firstVisit}
+        onClose={() => {
+          setGuideOpen(false)
+          if (firstVisit) endFirstVisit()
+        }}
+      />
       <HistoryDrawer
         open={historyOpen}
         openedAt={historyOpenedAt}
         onClose={() => setHistoryOpen(false)}
         history={saved}
+        modelId={modelStatus.state === 'ready' ? modelStatus.id : null}
         onRelabel={(id, label) => history.relabel(id, label)}
         onDelete={(id) => history.remove(id)}
         onRestore={(removed) => history.restore(removed)}

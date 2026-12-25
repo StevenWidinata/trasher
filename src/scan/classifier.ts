@@ -24,8 +24,9 @@ export interface Classifier {
 }
 
 export type ModelStatus =
-  | { state: 'loading' }
-  | { state: 'ready'; backend: Backend; lastMs: number | null }
+  /** Bytes downloaded so far; total is null until it is known. */
+  | { state: 'loading'; loaded: number; total: number | null }
+  | { state: 'ready'; id: string; backend: Backend; lastMs: number | null }
   | { state: 'failed'; message: string }
 
 /**
@@ -43,7 +44,7 @@ const CLASSIFY_TIMEOUT_MS = 15_000
 /** The trained sorting model, run in a Web Worker with ONNX Runtime Web. */
 export class OnnxClassifier implements Classifier {
   private worker: Worker | null = null
-  private status: ModelStatus = { state: 'loading' }
+  private status: ModelStatus = { state: 'loading', loaded: 0, total: null }
   private listeners = new Set<() => void>()
   private meta: ModelMeta | null = null
   private nextId = 1
@@ -110,11 +111,14 @@ export class OnnxClassifier implements Classifier {
 
   private receive(msg: FromWorker): void {
     switch (msg.type) {
+      case 'progress':
+        if (this.status.state === 'loading') this.setStatus({ state: 'loading', loaded: msg.loaded, total: msg.total })
+        return
       case 'ready': {
         const bad = msg.meta.labels.filter((l) => !CATEGORY_IDS.has(l))
         if (bad.length) return this.fail(`the model knows trucks this app does not: ${bad.join(', ')}`)
         this.meta = msg.meta
-        this.setStatus({ state: 'ready', backend: msg.backend, lastMs: null })
+        this.setStatus({ state: 'ready', id: msg.meta.id, backend: msg.backend, lastMs: null })
         return
       }
       case 'failed':

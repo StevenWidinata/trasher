@@ -45,17 +45,42 @@ async function loadRuntime(kind: Backend): Promise<Ort> {
   return mod
 }
 
-async function fetchModel(url: string): Promise<Uint8Array> {
+/** Report the download every half megabyte. */
+const PROGRESS_STEP = 2 ** 19
+
+async function fetchModel(url: string, total: number): Promise<Uint8Array> {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`the download failed (error ${res.status})`)
-  return new Uint8Array(await res.arrayBuffer())
+  if (!res.body) return new Uint8Array(await res.arrayBuffer())
+
+  let bytes = new Uint8Array(total)
+  let loaded = 0
+  let reported = 0
+  const reader = res.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (loaded + value.length > bytes.length) {
+      // Not the size it should be; the runtime decides whether it is any good.
+      const bigger = new Uint8Array(Math.max(bytes.length * 2, loaded + value.length))
+      bigger.set(bytes.subarray(0, loaded))
+      bytes = bigger
+    }
+    bytes.set(value, loaded)
+    loaded += value.length
+    if (loaded - reported >= PROGRESS_STEP || loaded === total) {
+      reported = loaded
+      scope.postMessage({ type: 'progress', loaded: Math.min(loaded, total), total })
+    }
+  }
+  return loaded === bytes.length ? bytes : bytes.slice(0, loaded)
 }
 
 async function load(modelUrl: string, metaUrl: string): Promise<void> {
   const metaRes = await fetch(metaUrl)
   if (!metaRes.ok) throw new Error(`its details file is missing (error ${metaRes.status})`)
   meta = (await metaRes.json()) as ModelMeta
-  const bytes = await fetchModel(modelUrl)
+  const bytes = await fetchModel(modelUrl, meta.bytes)
 
   const tries: Backend[] = (await hasGpu()) ? ['webgpu', 'wasm'] : ['wasm']
   let lastError: unknown
