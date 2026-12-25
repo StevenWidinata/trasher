@@ -12,6 +12,7 @@ import argparse
 import io
 import json
 import math
+import os
 import random
 import time
 from collections import Counter
@@ -24,11 +25,12 @@ import torch.nn.functional as F
 from PIL import Image
 from timm.optim import param_groups_layer_decay
 from timm.utils import ModelEmaV3
-from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
+from torch.utils.data import Dataset, WeightedRandomSampler
 from torchvision.transforms import v2 as T
 
-from exam import load, loader, predict, rows2, score, show
-from train import HERE, MEAN, STD, TARGETS
+from exam import Photos, load, predict, rows2, score, show
+from threads import ThreadLoader, free_gb, guard
+from train import HERE, MEAN, STD, TARGETS, eval_tf
 
 NONE_SHARE = 0.07
 
@@ -120,7 +122,7 @@ def main() -> None:
     ap.add_argument("--layer-decay", type=float, default=0.8)
     ap.add_argument("--drop-path", type=float, default=0.15)
     ap.add_argument("--size", type=int, default=224)
-    ap.add_argument("--workers", type=int, default=7)
+    ap.add_argument("--workers", type=int, default=10)
     ap.add_argument("--checkpointing", action="store_true", help="less GPU memory, slower")
     ap.add_argument("--teacher")
     ap.add_argument("--final", action="store_true", help="train on the val photos too; keeps the last epoch, not the best")
@@ -136,11 +138,15 @@ def main() -> None:
         # The recipe is settled: learn from the val half too. The test half stays unseen.
         items += val
     scenes = [r["path"] for r in items if r["target"] == "none"]
-    dl = DataLoader(Items(items, Webcam(a.size, scenes)), batch_size=a.batch, num_workers=a.workers, pin_memory=True,
-                    persistent_workers=True, drop_last=True, prefetch_factor=3,
-                    sampler=WeightedRandomSampler(weights(items), a.per_epoch, replacement=True))
+    def photos(n: int):
+        return ThreadLoader(Items(items, Webcam(a.size, scenes)), a.batch, a.workers, drop_last=True,
+                            sampler=WeightedRandomSampler(share, n, replacement=True))
 
-    val_dl = loader(val, a.size, 4, keep=True)
+    share = weights(items)
+    batches = a.per_epoch // a.batch
+    guard()
+
+    val_dl = ThreadLoader(Photos(val, eval_tf(a.size)), 64, a.workers)
 
     model = timm.create_model(a.model, pretrained=True, num_classes=len(TARGETS), drop_path_rate=a.drop_path)
     if a.checkpointing:
@@ -151,7 +157,7 @@ def main() -> None:
     for g in groups:
         g["lr"] = a.lr * g["lr_scale"] * (4 if any(id(p) in head for p in g["params"]) else 1)
     opt = torch.optim.AdamW(groups)
-    per = len(dl) // a.accum
+    per = batches // a.accum
     steps, warm = per * a.epochs, per // 2
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: (s + 1) / warm if s < warm else 0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * (s - warm) / max(1, steps - warm))))
@@ -159,17 +165,28 @@ def main() -> None:
     ema = ModelEmaV3(model, decay=0.9985, use_warmup=True)
     teacher = load(a.teacher)[0] if a.teacher else None
 
-    best, history, first = 0.0, [], 1
+    def save(epoch: int, done: int, total: float) -> None:
+        """Everything needed to go on; done = batches finished in the epoch after this one."""
+        torch.save({"model": model.state_dict(), "ema": ema.module.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                    "scaler": scaler.state_dict(), "best": best, "history": history, "epoch": epoch, "done": done, "total": total}, out / "last.tmp")
+        os.replace(out / "last.tmp", out / "last.pt")
+
+    best, history, first, done, total = 0.0, [], 1, 0, 0.0
     if a.resume and (out / "last.pt").exists():
         ck = torch.load(out / "last.pt", map_location="cpu", weights_only=False)
         model.load_state_dict(ck["model"]); ema.module.load_state_dict(ck["ema"]); opt.load_state_dict(ck["opt"])
         sched.load_state_dict(ck["sched"]); scaler.load_state_dict(ck["scaler"])
         best, history, first = ck["best"], ck["history"], ck["epoch"] + 1
+        done, total = ck.get("done", 0), ck.get("total", 0.0)
+        print(f"resumed: epoch {first}, batch {done}", flush=True)
 
     for epoch in range(first, a.epochs + 1):
         model.train()
-        t0, total, step = time.time(), 0.0, len(history) * per
-        for i, (x, y) in enumerate(dl):
+        t0, skipped, step = time.time(), done, (epoch - 1) * per + done // a.accum
+        # A resumed epoch must not draw the same photos again.
+        for seed in (torch.manual_seed, random.seed, np.random.seed):
+            seed(epoch * 100_000 + done)
+        for i, (x, y) in enumerate(photos((batches - done) * a.batch), done):
             x = x.cuda(non_blocking=True).to(memory_format=torch.channels_last)
             y = y.cuda(non_blocking=True)
             # Hard label, smoothed. Hands and faces: every truck equally likely.
@@ -195,19 +212,21 @@ def main() -> None:
                 step += 1
                 ema.update(model, step)
             if (i + 1) % 150 == 0:
-                print(f"  {i + 1}/{len(dl)}  {(i + 1) * a.batch / (time.time() - t0):.0f} img/s", flush=True)
+                print(f"  {i + 1}/{batches}  {(i + 1 - skipped) * a.batch / (time.time() - t0):.0f} img/s  free {free_gb()[0]:.1f} GB, commit {free_gb()[1]:.1f} GB", flush=True)
+            if (i + 1) % 400 == 0 and i + 1 < batches:
+                save(epoch - 1, i + 1, total)
         r = score(val, predict([ema.module.eval()], val, dl=val_dl)[0])
-        r.update(epoch=epoch, loss=total / len(dl), seconds=time.time() - t0)
+        r.update(epoch=epoch, loss=total / batches, seconds=time.time() - t0)
         history.append(r)
         (out / "history.json").write_text(json.dumps(history, indent=1))
-        show(f"epoch {epoch}  loss {total / len(dl):.3f}  {time.time() - t0:.0f}s", r)
+        show(f"epoch {epoch}  loss {total / batches:.3f}  {time.time() - t0:.0f}s", r)
         # Real photos decide, but the studio photos must not be given up.
         mark = 0.85 * r["real"] + 0.15 * r["sources"]["studio"]["balanced"]
         if mark > best or a.final:
             best = mark
             torch.save({"model": a.model, "size": a.size, "targets": TARGETS, "state": ema.module.state_dict()}, out / "best.pt")
-        torch.save({"model": model.state_dict(), "ema": ema.module.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
-                    "scaler": scaler.state_dict(), "best": best, "history": history, "epoch": epoch}, out / "last.pt")
+        done, total = 0, 0.0
+        save(epoch, 0, 0.0)
         print(f"  mark {mark:.4f}  best {best:.4f}", flush=True)
     print("training done", flush=True)
 

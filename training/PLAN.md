@@ -51,18 +51,16 @@ Hands, faces and people get no truck: the model is trained to be unsure about th
 
 It ships only if it beats the current model on the exam. The results go in `README.md`.
 
-## Progress (paused 24 Dec 2026)
+## Progress (25 Dec 2026)
 
-- Phase A done. Real-world exam, val half: the live model scores 56%, and 97% on studio photos.
-- Phase B done. 20,900 Open Food / Beauty Facts photos are in `data/raw2/openfacts`; that is enough. They still have to go through `prepare_real.py` (only the first 4,500 did).
-- Phase D done, tested and live.
-- Phase C: a short run, `runs/v2_facts` (3 epochs, 4,500 product photos), scores 83% real, 82% on Bower, 94% studio. Exported to `export/v2_facts` and matches PyTorch. Not live yet: no browser tests, no learning thresholds.
+- Phases A, B and D done. All 19,685 usable product photos are in `data/split2.csv` (about 74,000 training photos).
+- Phase C: the full run `runs/v2_main` is set up but has not finished a pass: other programs (Docker, Unity) held the memory. `train_patient.sh` waits for 5 GB free memory, saves every 400 batches, steps aside when memory runs short and goes on by itself. Log: `data/logs/v2_main.log`.
+- Fallback: `runs/v2_facts` (short run) scores 83% real, 82% on Bower, 94% studio.
 
-Next:
+Next, from `training/`:
 
 ```bash
-.venv/Scripts/python prepare_real.py openfacts && .venv/Scripts/python prepare_real.py
-.venv/Scripts/python train_v2.py --model convnext_tiny.dinov3_lvd1689m --name v2_main --epochs 12 --resume   # about 50 minutes, saves every epoch
+bash train_patient.sh --model convnext_tiny.dinov3_lvd1689m --name v2_main --epochs 12 --batch 16 --accum 4   # about an hour of running; the same command resumes
 .venv/Scripts/python exam.py --split test --runs convnextv2_nano v2_main    # once
 .venv/Scripts/python export.py --run v2_main
 .venv/Scripts/python calibrate_knn.py --run v2_main                         # then update src/learn/knn.ts
