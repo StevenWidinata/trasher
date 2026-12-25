@@ -86,6 +86,6 @@ if __name__ == "__main__":
     good = 0
     while good < 5:
         p, c = free_gb()
-        good = good + 1 if p > 5 and c > 4.5 else 0
+        good = good + 1 if p > 6 and c > 4.5 else 0
         time.sleep(4)
     print(f"room again: {p:.1f} GB memory, {c:.1f} GB commit", flush=True)

@@ -19,6 +19,7 @@ import torch
 from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 
+from threads import ThreadLoader
 from train import HERE, TARGETS, eval_tf
 
 # CORe50 is shown but not counted: only two trucks, filmed in the same rooms as its training part.
@@ -120,7 +121,9 @@ def main() -> None:
     items = rows2(a.split)
     models = [load(r)[0] for r in a.runs]
     res = {}
-    for run, z in zip(a.runs, predict(models, items, flip=a.flip)):
+    # Threads: on Windows, worker processes take over 1 GB each.
+    dl = ThreadLoader(Photos(items, eval_tf(224)), 64, 8)
+    for run, z in zip(a.runs, predict(models, items, flip=a.flip, dl=dl)):
         res[run] = score(items, z)
         show(run, res[run])
     if a.save:
