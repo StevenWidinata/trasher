@@ -25,6 +25,8 @@ export interface ScanRecord {
   thumb: string | null
   /** The model's L2-normalised image features, kept so a later fix can still teach it. */
   embedding: Float32Array | null
+  /** Id of the model that made the features; missing on scans from before models had ids. */
+  embeddedBy?: string
 }
 
 /** One item the station learns from: an item you sorted by hand or corrected. */
@@ -32,6 +34,7 @@ export interface Example {
   scanId: number
   label: CategoryId
   embedding: Float32Array
+  embeddedBy?: string
   at: number
 }
 

@@ -23,7 +23,7 @@ export class LearningClassifier implements Classifier {
     const r = await this.base.classify(image)
     const lessons = this.lessons()
     if (!r.scores || !r.embedding || !r.category || lessons.length === 0) return r
-    const b = blend(r.scores, r.embedding, lessons)
+    const b = blend(r.scores, r.embedding, lessons, r.embeddedBy)
     if (b.weight === 0) return r
     // Credit the lessons only when they changed what happens to the item.
     const assisted =

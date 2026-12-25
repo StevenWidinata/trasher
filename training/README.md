@@ -16,29 +16,30 @@ python -m venv .venv
 
 ## Version 2: real-world photos
 
-The model in the app is `v2_facts`. The first model scored 97% on studio photos and 56% on real ones, so version 2 is trained and judged on photos from streets, homes, landfills and hands. The why and the data sources are in [PLAN.md](PLAN.md).
+The model in the app is `v2_main`. The first model scored 97% on studio photos and 56% on real ones, so version 2 is trained and judged on photos from streets, homes, landfills and hands. The why and the data sources are in [PLAN.md](PLAN.md).
 
 ```bash
 .venv/Scripts/python fetch_real.py                      # download into data/raw2
 .venv/Scripts/python prepare_real.py <source> ...       # crop, once per source
 .venv/Scripts/python prepare_real.py                    # merge, drop near-duplicates, split
 bash train_patient.sh --model convnext_tiny.dinov3_lvd1689m --name v2_main --epochs 12 --batch 16 --accum 4
-.venv/Scripts/python exam.py --split val --runs convnextv2_nano v2_facts
+.venv/Scripts/python exam.py --split test --runs convnextv2_nano v2_facts v2_main
 ```
 
-Scores on the validation half of the exam, which also picked the best epoch (mean recall over trucks; `report/v2_facts/exam_val.json`). The test half is kept for the final model.
+Scores on the test half of the exam, photos that neither trained a model nor picked one (mean recall over trucks; `report/v2_main/exam_test.json`):
 
-| Photos | First model | `v2_facts` |
-| --- | ---: | ---: |
-| Phone photos of waste (Bower, never trained on) | 62% | 82% |
-| Real homes (Kaggle) | 46% | 87% |
-| Landfill (RealWaste) | 53% | 88% |
-| Open Images | 67% | 97% |
-| Street litter (TACO) | 36% | 65% |
-| Clean studio photos | 97% | 94% |
-| Hands and faces left alone | 6% | 93% |
+| Photos | First model | `v2_facts` (short run) | `v2_main` |
+| --- | ---: | ---: | ---: |
+| **Real photos overall** | 54% | 83% | **86%** |
+| Phone photos of waste (Bower, never trained on) | 60% | 80% | 83% |
+| Real homes (Kaggle) | 47% | 87% | 92% |
+| Landfill (RealWaste) | 54% | 90% | 93% |
+| Open Images | 69% | 96% | 96% |
+| Street litter (TACO) | 26% | 69% | 72% |
+| Clean studio photos | 97% | 95% | 97% |
+| Hands and faces left alone | 7% | 94% | 96% |
 
-Plastic is the weakest truck on real photos (72% recall).
+Plastic is still the weakest truck on real photos (81% recall, 73% with `v2_facts`). `v2_main` sorts more street litter without asking (79% instead of 62%), and is right a little less often when it does (84% instead of 87%).
 
 ## Steps for the first model
 
@@ -91,7 +92,7 @@ Full numbers and the confusion matrix: [report/convnextv2_nano/report.md](report
 
 ## Learning from corrections
 
-For `v2_facts` the vote starts at 0.95 and counts fully from 0.98 (`report/v2_facts/knn.json`): 126 fixed, 4 broken over 1,400 new shots. The numbers below are from the first model.
+For `v2_main` the vote starts at 0.96 and counts fully from 0.985 (`report/v2_main/knn.json`): 73 fixed, 10 broken over 1,800 new shots. The numbers below are from the first model.
 
 The app keeps the embedding of every item you sort by hand or move, and blends a vote of the nearest ones into the model's scores (`src/learn/knn.ts`). `calibrate_knn.py` picks its thresholds on the test photos. Two augmented views of the same photo stand in for two webcam shots of one item:
 

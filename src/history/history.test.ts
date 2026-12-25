@@ -56,6 +56,13 @@ describe('history store', () => {
     expect(store.getSnapshot().examples).toMatchObject([{ scanId: r.id, label: 'metal' }])
   })
 
+  it('remembers which model a lesson was taught to', async () => {
+    const store = await memoryStore()
+    const r = store.add(scan({ embeddedBy: 'v2_main' }))
+    store.relabel(r.id, 'glass')
+    expect(store.getSnapshot().examples).toMatchObject([{ embeddedBy: 'v2_main' }])
+  })
+
   it('clears scans and lessons separately', async () => {
     const store = await memoryStore()
     store.add(scan({ source: 'person' }))

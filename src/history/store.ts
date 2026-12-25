@@ -123,7 +123,7 @@ export class HistoryStore {
     added: Example
     dropped: Example[]
   } {
-    const added: Example = { scanId: r.id, label: r.final, embedding: r.embedding, at: r.at }
+    const added: Example = { scanId: r.id, label: r.final, embedding: r.embedding, embeddedBy: r.embeddedBy, at: r.at }
     const all = [...this.snap.examples.filter((e) => e.scanId !== r.id), added]
     const dropped = all.splice(0, Math.max(0, all.length - MAX_EXAMPLES))
     return { examples: all, added, dropped }

@@ -18,20 +18,22 @@ export interface Lesson {
   label: CategoryId
   /** L2-normalised, so a dot product is the cosine similarity. */
   embedding: Float32Array
+  /** Id of the model that made the embedding. */
+  embeddedBy?: string
 }
 
 /** How many nearest examples vote. */
 export const K = 5
 /**
  * Below this similarity an example is ignored. Two different items of the
- * same truck have a median similarity of 0.61 and rarely pass 0.95; a new
- * shot of the same item has a median of 0.98. Lower thresholds pull other
- * items towards one mistake: with 192 lessons and 1,400 new shots, starting
- * at 0.80 broke 386 right answers, while 0.95 fixed 126 and broke 4.
+ * same truck have a median similarity of 0.64 and rarely pass 0.95; a new
+ * shot of the same item has a median of 0.99. Lower thresholds pull other
+ * items towards one mistake: with 143 lessons and 1,800 new shots, starting
+ * at 0.80 broke 546 right answers, while 0.96 fixed 73 and broke 10.
  */
-export const SIM_LOW = 0.95
+export const SIM_LOW = 0.96
 /** At or above this similarity the vote counts fully. */
-export const SIM_HIGH = 0.98
+export const SIM_HIGH = 0.985
 /** The most the vote can count against the model, 0..1. */
 export const MAX_WEIGHT = 0.85
 /** How sharply closer examples outvote further ones. */
@@ -65,11 +67,12 @@ export function blend(
   modelScores: Record<CategoryId, number>,
   embedding: Float32Array,
   lessons: readonly Lesson[],
+  embeddedBy?: string,
 ): Blend {
   const nearest: { sim: number; label: CategoryId }[] = []
   for (const l of lessons) {
     // Taught to an earlier model: its features mean something else to this one.
-    if (l.embedding.length !== embedding.length) continue
+    if (l.embeddedBy !== embeddedBy || l.embedding.length !== embedding.length) continue
     const sim = dot(embedding, l.embedding)
     if (sim < SIM_LOW) continue
     nearest.push({ sim, label: l.label })

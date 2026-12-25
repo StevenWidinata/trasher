@@ -3,6 +3,8 @@
 export type Backend = 'webgpu' | 'wasm'
 
 export interface ModelMeta {
+  /** Which trained model this is; its features only compare with its own. */
+  id: string
   input: { name: string; size: number }
   outputs: { logits: number; embedding: number }
   labels: string[]

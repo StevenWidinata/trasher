@@ -1,4 +1,5 @@
 {
+  "id": "v2_main",
   "model": "convnext_tiny.dinov3_lvd1689m",
   "input": {
     "name": "image",
@@ -22,14 +23,14 @@
   "checks": {
     "trasher.fp32.onnx": {
       "size_mb": 111.4,
-      "max_logit_diff": 3.337860107421875e-06,
+      "max_logit_diff": 1.430511474609375e-06,
       "min_embedding_cosine": 0.9999995231628418,
       "same_top_class": 1.0
     },
     "trasher.fp16.onnx": {
       "size_mb": 55.8,
-      "max_logit_diff": 0.004512190818786621,
-      "min_embedding_cosine": 0.999613344669342,
+      "max_logit_diff": 0.003949284553527832,
+      "min_embedding_cosine": 0.9995343089103699,
       "same_top_class": 1.0
     }
   }

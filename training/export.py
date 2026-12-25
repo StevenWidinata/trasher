@@ -94,6 +94,8 @@ def main() -> None:
         print(path.name, report[path.name])
 
     meta = {
+        # Lessons in the app belong to one model: this tells them apart.
+        "id": args.run,
         "model": ckpt["model"],
         "input": {"name": "image", "size": size, "layout": "NCHW", "range": "0..1 RGB"},
         "outputs": {"logits": len(TARGETS), "embedding": int(ref_emb.shape[1])},

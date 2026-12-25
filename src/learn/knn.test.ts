@@ -68,6 +68,15 @@ describe('learning from corrections', () => {
     expect(b.category).toBe('paper')
   })
 
+  it('ignores lessons taught to another model', () => {
+    const lesson: Lesson = { label: 'glass', embedding: at(0.999), embeddedBy: 'new' }
+    const says = modelSays('plastic', 0.9)
+    expect(blend(says, query, [lesson], 'new').category).toBe('glass')
+    expect(blend(says, query, [{ ...lesson, embeddedBy: 'old' }], 'new').voters).toBe(0)
+    // Saved before models had ids.
+    expect(blend(says, query, [{ ...lesson, embeddedBy: undefined }], 'new').voters).toBe(0)
+  })
+
   it('keeps the scores a probability distribution', () => {
     const b = blend(modelSays('plastic', 0.7), query, [{ label: 'glass', embedding: at(0.995) }])
     const sum = Object.values(b.scores).reduce((a, x) => a + x, 0)

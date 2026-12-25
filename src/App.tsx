@@ -104,6 +104,7 @@ export default function App() {
             assisted: verdict.source === 'model' && Boolean(result?.assisted),
             thumb: item?.thumb ?? null,
             embedding: result?.embedding ?? null,
+            embeddedBy: result?.embeddedBy,
           })
         if (item && !item.result?.embedding && model.ready) {
           // Picked before the model looked (or while it was loading): look now, so the pick can teach it.

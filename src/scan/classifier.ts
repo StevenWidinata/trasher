@@ -9,6 +9,8 @@ export interface Classification {
   scores?: Record<CategoryId, number>
   /** L2-normalised image features, for learning from corrections. */
   embedding?: Float32Array
+  /** Id of the model that made the features. */
+  embeddedBy?: string
   /** True when what you taught the station changed the outcome. */
   assisted?: boolean
   /** The model's own answer, before what you taught it, when that was applied. */
@@ -125,7 +127,7 @@ export class OnnxClassifier implements Classifier {
         const scores = Object.fromEntries(labels.map((l, i) => [l, msg.probs[i]])) as Record<CategoryId, number>
         const best = argmax(msg.probs)
         if (this.status.state === 'ready') this.setStatus({ ...this.status, lastMs: msg.ms })
-        p.resolve({ category: labels[best], confidence: msg.probs[best], scores, embedding: msg.embedding })
+        p.resolve({ category: labels[best], confidence: msg.probs[best], scores, embedding: msg.embedding, embeddedBy: this.meta.id })
         return
       }
       case 'error': {

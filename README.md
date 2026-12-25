@@ -35,9 +35,9 @@ Open the printed localhost URL and allow the camera. Camera access needs `localh
 
 ## The model
 
-A ConvNeXt tiny network, pretrained by Meta (DINOv3) and trained further on about 60,000 photos, most of them taken in real places (see [training/](training/README.md)). It is a 56 MB file in `public/models/`, downloaded once and cached by the browser. It is a derivative of DINOv3 and is shared under the [DINOv3 License](public/models/DINOV3-LICENSE.md).
+A ConvNeXt tiny network, pretrained by Meta (DINOv3) and trained further on about 70,000 photos, most of them taken in real places (see [training/](training/README.md)). It is a 56 MB file in `public/models/`, downloaded once and cached by the browser. It is a derivative of DINOv3 and is shared under the [DINOv3 License](public/models/DINOV3-LICENSE.md).
 
-On real-world photos kept out of training it is right 83% of the time, averaged over trucks and sources; the first model managed 56%. On clean studio photos it scores 94%, against 97% before.
+On real-world photos kept out of training it is right 86% of the time, averaged over trucks and sources; the first model managed 54%. On clean studio photos both score about 97%.
 
 It runs in a Web Worker, so the download and each scan never stall the camera or the animations:
 
@@ -63,7 +63,7 @@ Every sort is saved in the browser (IndexedDB): a small photo, the truck, how it
 
 Items you sort by hand or move to another truck teach the station. It keeps the model's image features for each one, and when a new item looks almost the same as one of them, it leans towards the truck you chose. The HUD and the history say when that decided a sort ("using what you taught it"). **Forget what it learned** in the history resets it without touching the list.
 
-Only near copies count. The model's features group tightly by truck, so a looser match would pull every bottle towards one correction. The thresholds were measured on held-out photos with `training/calibrate_knn.py`: 192 corrections fixed 126 wrong answers out of 1,400 new shots and broke 4, and corrected items were right on their next shot 80% of the time instead of 47%. The new shots are altered copies of the same photos, so expect less from a real second look.
+Only near copies count. The model's features group tightly by truck, so a looser match would pull every bottle towards one correction. The thresholds were measured on held-out photos with `training/calibrate_knn.py`: 143 corrections fixed 73 wrong answers out of 1,800 new shots and broke 10, and corrected items were right on their next shot 70% of the time instead of 44%. Corrections belong to the model they were taught to: after a model update, the station starts learning afresh. The new shots are altered copies of the same photos, so expect less from a real second look.
 
 ## Scripts
 

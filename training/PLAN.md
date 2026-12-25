@@ -51,21 +51,8 @@ Hands, faces and people get no truck: the model is trained to be unsure about th
 
 It ships only if it beats the current model on the exam. The results go in `README.md`.
 
-## Progress (25 Dec 2026)
+## Progress (26 Dec 2026)
 
-- Phases A, B and D done. All 19,685 usable product photos are in `data/split2.csv` (about 74,000 training photos).
-- Phase C: the full run `runs/v2_main` is set up but has not finished a pass: other programs (Docker, Unity) held the memory. `train_patient.sh` waits for 5 GB free memory, saves every 400 batches, steps aside when memory runs short and goes on by itself. Log: `data/logs/v2_main.log`.
-- `v2_facts` (short run: 83% real, 82% on Bower, 94% studio) is in the app, with its own learning thresholds, the DINOv3 licence and all tests passing. `v2_main` replaces it only if it does better.
+All phases done. The full run `v2_main` (12 passes, 80 minutes) scored 85.5% on the final exam against 82.8% for the short run `v2_facts`, and replaced it in the app. Scores: `README.md`.
 
-Next, from `training/`:
-
-```bash
-bash train_patient.sh --model convnext_tiny.dinov3_lvd1689m --name v2_main --epochs 12 --batch 16 --accum 4   # about an hour of running; the same command resumes
-.venv/Scripts/python exam.py --split test --runs convnextv2_nano v2_main    # once
-.venv/Scripts/python export.py --run v2_main
-.venv/Scripts/python calibrate_knn.py --run v2_main                         # then update src/learn/knn.ts
-```
-
-Then copy the model to `public/models/`, add the DINOv3 licence next to it, run the unit and browser tests, update the READMEs and push (a push goes live).
-
-Lessons saved with the old model have 640 numbers, the new one makes 768: `knn.ts` skips those that do not match.
+Lessons in the app carry the id of the model they were taught to (`id` in `meta.json`, the run's name). Give every new model its own run name, so old lessons are skipped.
