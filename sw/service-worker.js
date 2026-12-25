@@ -4,7 +4,7 @@
  * Two caches:
  * - shell: the page, scripts, styles and fonts of this build. Replaced on
  *   every deploy (it is small).
- * - heavy: the sorting model and the WebAssembly runtime (15 to 45 MB). Kept
+ * - heavy: the sorting model and the WebAssembly runtime (15 to 60 MB). Kept
  *   across deploys and only pruned when those files themselves change, so a
  *   code change does not make anyone download the model again.
  *

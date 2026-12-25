@@ -55,7 +55,7 @@ It ships only if it beats the current model on the exam. The results go in `READ
 
 - Phases A, B and D done. All 19,685 usable product photos are in `data/split2.csv` (about 74,000 training photos).
 - Phase C: the full run `runs/v2_main` is set up but has not finished a pass: other programs (Docker, Unity) held the memory. `train_patient.sh` waits for 5 GB free memory, saves every 400 batches, steps aside when memory runs short and goes on by itself. Log: `data/logs/v2_main.log`.
-- Fallback: `runs/v2_facts` (short run) scores 83% real, 82% on Bower, 94% studio.
+- `v2_facts` (short run: 83% real, 82% on Bower, 94% studio) is in the app, with its own learning thresholds, the DINOv3 licence and all tests passing. `v2_main` replaces it only if it does better.
 
 Next, from `training/`:
 

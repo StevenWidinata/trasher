@@ -23,19 +23,18 @@ export interface Lesson {
 /** How many nearest examples vote. */
 export const K = 5
 /**
- * Below this similarity an example is ignored. The embedding clusters
- * tightly by truck: two different photos of the same truck have a median
- * similarity of 0.83 and often pass 0.95, while a new shot of the same item
- * has a median of 0.995. Lower thresholds pull whole trucks towards one
- * mistake: at 0.75, about 60 corrections broke 44% of the right answers; at
- * 0.98 they fixed 15 and broke none.
+ * Below this similarity an example is ignored. Two different items of the
+ * same truck have a median similarity of 0.61 and rarely pass 0.95; a new
+ * shot of the same item has a median of 0.98. Lower thresholds pull other
+ * items towards one mistake: with 192 lessons and 1,400 new shots, starting
+ * at 0.80 broke 386 right answers, while 0.95 fixed 126 and broke 4.
  */
-export const SIM_LOW = 0.98
+export const SIM_LOW = 0.95
 /** At or above this similarity the vote counts fully. */
-export const SIM_HIGH = 0.99
+export const SIM_HIGH = 0.98
 /** The most the vote can count against the model, 0..1. */
 export const MAX_WEIGHT = 0.85
-/** How sharply closer examples outvote further ones (similarities differ only in the third decimal here). */
+/** How sharply closer examples outvote further ones. */
 export const TEMP = 0.01
 
 export interface Blend {

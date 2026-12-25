@@ -76,7 +76,7 @@ export function DispatchPanel({
       {model.state !== 'ready' && (
         <p className="model-note" role="status">
           {model.state === 'loading'
-            ? 'Loading the recognition model, a 30 MB download the first time. Until it is ready, the station asks you for each item.'
+            ? 'Loading the recognition model, a 56 MB download the first time. Until it is ready, the station asks you for each item.'
             : `The recognition model did not load: ${model.message}. The station asks you for each item until you reload the page.`}
         </p>
       )}

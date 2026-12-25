@@ -1,0 +1,179 @@
+{
+  "k": 5,
+  "temp": 0.01,
+  "similarity": {
+    "same_item": {
+      "p1": 0.792,
+      "p5": 0.89,
+      "p25": 0.963,
+      "p50": 0.982,
+      "p75": 0.992,
+      "p95": 0.997,
+      "p99": 0.999
+    },
+    "same_truck": {
+      "p1": 0.139,
+      "p5": 0.245,
+      "p25": 0.433,
+      "p50": 0.607,
+      "p75": 0.773,
+      "p95": 0.91,
+      "p99": 0.959
+    },
+    "different_truck": {
+      "p1": 0.035,
+      "p5": 0.083,
+      "p25": 0.151,
+      "p50": 0.215,
+      "p75": 0.324,
+      "p95": 0.591,
+      "p99": 0.771
+    }
+  },
+  "blend": [
+    {
+      "lo": 0.8,
+      "hi": 0.9,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.7157,
+      "fixed": 203,
+      "broken": 386,
+      "corrected_items_right_next_time": 0.971,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.8464
+    },
+    {
+      "lo": 0.85,
+      "hi": 0.92,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.8293,
+      "fixed": 198,
+      "broken": 222,
+      "corrected_items_right_next_time": 0.971,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.845
+    },
+    {
+      "lo": 0.9,
+      "hi": 0.95,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.9471,
+      "fixed": 184,
+      "broken": 43,
+      "corrected_items_right_next_time": 0.938,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.9029
+    },
+    {
+      "lo": 0.92,
+      "hi": 0.96,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.9486,
+      "fixed": 166,
+      "broken": 23,
+      "corrected_items_right_next_time": 0.896,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.905
+    },
+    {
+      "lo": 0.95,
+      "hi": 0.98,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.9336,
+      "fixed": 126,
+      "broken": 4,
+      "corrected_items_right_next_time": 0.797,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.8821
+    },
+    {
+      "lo": 0.96,
+      "hi": 0.985,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.9221,
+      "fixed": 107,
+      "broken": 1,
+      "corrected_items_right_next_time": 0.747,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.8607
+    },
+    {
+      "lo": 0.97,
+      "hi": 0.99,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.9057,
+      "fixed": 83,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.685,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.8371
+    },
+    {
+      "lo": 0.975,
+      "hi": 0.99,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.8936,
+      "fixed": 66,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.641,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.83
+    },
+    {
+      "lo": 0.98,
+      "hi": 0.99,
+      "alpha_max": 0.85,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.8836,
+      "fixed": 52,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.604,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.8279
+    },
+    {
+      "lo": 0.98,
+      "hi": 0.995,
+      "alpha_max": 0.9,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.8814,
+      "fixed": 49,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.596,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.8236
+    },
+    {
+      "lo": 0.985,
+      "hi": 0.995,
+      "alpha_max": 0.9,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.8721,
+      "fixed": 36,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.562,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.8143
+    },
+    {
+      "lo": 0.99,
+      "hi": 0.997,
+      "alpha_max": 0.9,
+      "accuracy_before": 0.8464,
+      "accuracy_after": 0.8586,
+      "fixed": 17,
+      "broken": 0,
+      "corrected_items_right_next_time": 0.513,
+      "corrected_items_right_before": 0.469,
+      "sorted_without_asking": 0.8129
+    }
+  ]
+}

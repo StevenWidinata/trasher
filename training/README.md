@@ -14,7 +14,33 @@ python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt
 ```
 
-## Steps
+## Version 2: real-world photos
+
+The model in the app is `v2_facts`. The first model scored 97% on studio photos and 56% on real ones, so version 2 is trained and judged on photos from streets, homes, landfills and hands. The why and the data sources are in [PLAN.md](PLAN.md).
+
+```bash
+.venv/Scripts/python fetch_real.py                      # download into data/raw2
+.venv/Scripts/python prepare_real.py <source> ...       # crop, once per source
+.venv/Scripts/python prepare_real.py                    # merge, drop near-duplicates, split
+bash train_patient.sh --model convnext_tiny.dinov3_lvd1689m --name v2_main --epochs 12 --batch 16 --accum 4
+.venv/Scripts/python exam.py --split val --runs convnextv2_nano v2_facts
+```
+
+Scores on the validation half of the exam, which also picked the best epoch (mean recall over trucks; `report/v2_facts/exam_val.json`). The test half is kept for the final model.
+
+| Photos | First model | `v2_facts` |
+| --- | ---: | ---: |
+| Phone photos of waste (Bower, never trained on) | 62% | 82% |
+| Real homes (Kaggle) | 46% | 87% |
+| Landfill (RealWaste) | 53% | 88% |
+| Open Images | 67% | 97% |
+| Street litter (TACO) | 36% | 65% |
+| Clean studio photos | 97% | 94% |
+| Hands and faces left alone | 6% | 93% |
+
+Plastic is the weakest truck on real photos (72% recall).
+
+## Steps for the first model
 
 ```bash
 .venv/Scripts/python fetch_data.py      # download the datasets into data/raw
@@ -64,6 +90,8 @@ After deduplication: 15,323 photos, split 80/10/10 per truck and source.
 Full numbers and the confusion matrix: [report/convnextv2_nano/report.md](report/convnextv2_nano/report.md). These are scores on photos like the training ones. Expect lower accuracy on a live webcam, which Phase 3 will measure.
 
 ## Learning from corrections
+
+For `v2_facts` the vote starts at 0.95 and counts fully from 0.98 (`report/v2_facts/knn.json`): 126 fixed, 4 broken over 1,400 new shots. The numbers below are from the first model.
 
 The app keeps the embedding of every item you sort by hand or move, and blends a vote of the nearest ones into the model's scores (`src/learn/knn.ts`). `calibrate_knn.py` picks its thresholds on the test photos. Two augmented views of the same photo stand in for two webcam shots of one item:
 
