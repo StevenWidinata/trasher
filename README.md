@@ -29,6 +29,12 @@ The first visit starts with a short guide; the question mark in the top bar brin
 
 The station plays a short sound (and vibrates, on phones that can) when an item lands and when it needs you to pick; the speaker button in the top bar turns both off. After each sort it shows a tip on how to throw the item away. Rules differ from place to place, so check yours.
 
+## Whiff
+
+Whiff is the station's skunk. It stands beside the scan square (in the bar under the screen on phones) and its pose follows the scan: it watches the empty square, sniffs at an item, shrugs when the station is unsure, and points at the trucks when an item is on its way. The stripe on its tail takes the colour of the truck the item went to. Click it and it does what skunks do.
+
+It is one inline SVG in `src/components/Skunk.tsx`. The poses are CSS (`.skunk[data-mood]` in `src/index.css`), and `skunkMood.ts` picks one from the scan's phase. With reduced motion it still changes pose, without moving in between.
+
 ## Status
 
 | Phase | What | State |

@@ -4,7 +4,10 @@ import { CATEGORY_BY_ID, type CategoryId } from '../data/categories'
 import type { Classification, ModelStatus } from '../scan/classifier'
 import type { Guess } from '../scan/guesses'
 import type { ScanState } from '../scan/machine'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { FlipIcon, LightIcon } from './icons'
+import { Skunk } from './Skunk'
+import { moodFor } from './skunkMood'
 import { TruckKey } from './TruckKey'
 
 interface TvMonitorProps {
@@ -117,6 +120,8 @@ export function TvMonitor({
 }: TvMonitorProps) {
   const ready = camera.status === 'ready' && camera.stream !== null
   const problem = CAMERA_PROBLEMS[camera.status]
+  // On phones the screen has no room beside the scan square, so Whiff stands in the bar below it.
+  const small = useMediaQuery('(max-width: 720px)')
 
   useEffect(() => {
     const video = videoRef.current
@@ -129,6 +134,14 @@ export function TvMonitor({
   const reticleColor =
     (scan.phase === 'throwing' || scan.phase === 'cooldown') && verdict ? verdict.color : undefined
   const line = statusLine(scan, ready, model.state === 'ready', suggestions.length > 0)
+  const skunk = (
+    <Skunk
+      className="tv-skunk"
+      mood={moodFor(scan.phase, ready)}
+      stripe={reticleColor}
+      label="Whiff, the station’s skunk"
+    />
+  )
   const guessed = guess?.category && guess.confidence >= GUESS_MIN ? CATEGORY_BY_ID[guess.category] : null
 
   return (
@@ -238,11 +251,13 @@ export function TvMonitor({
         )}
 
         <div className="tv-scanlines" aria-hidden="true" />
+        {!small && skunk}
       </div>
 
       <div className="tv-panel">
         <span className="tv-lamp" data-on={ready || undefined} aria-hidden="true" />
         <span className="tv-name">Scan station</span>
+        {small && skunk}
 
         <div className="tv-controls">
           {camera.light !== null && (

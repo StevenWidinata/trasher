@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { CATEGORY_BY_ID } from '../data/categories'
+import { Skunk } from './Skunk'
 import { Truck } from './Truck'
 
 const GLASS = CATEGORY_BY_ID.glass
@@ -46,9 +47,15 @@ export function Guide({ open, first, onClose }: GuideProps) {
 
   return (
     <dialog ref={dialog} className="guide" aria-labelledby={titleId} onClose={onClose}>
-      <h2 id={titleId} className="guide-title">
-        Three steps to a sorted item
-      </h2>
+      <div className="guide-head">
+        <div>
+          <h2 id={titleId} className="guide-title">
+            Three steps to a sorted item
+          </h2>
+          <p>Whiff keeps an eye on the scan square. Its tail stripe turns the colour of the truck your item went to.</p>
+        </div>
+        <Skunk mood="wave" stripe={GLASS.color} />
+      </div>
       <ol className="guide-steps">
         <li>
           <Square />

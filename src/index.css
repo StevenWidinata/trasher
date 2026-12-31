@@ -499,6 +499,8 @@ select {
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  /* Room for Whiff on the right, and the same on the left so the text stays centred. */
+  padding-inline: 17%;
   pointer-events: none;
 }
 
@@ -646,6 +648,233 @@ select {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* ---------- Whiff, the skunk ---------- */
+
+.skunk {
+  --stripe: #ece8df;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.skunk svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+button.skunk {
+  cursor: pointer;
+  border-radius: 12px;
+}
+
+/* A thin light edge keeps the dark fur readable over any camera picture. */
+.skunk-fur {
+  fill: #36353d;
+  stroke: #66646f;
+  stroke-width: 1.5;
+}
+
+.skunk-paw {
+  fill: #55535e;
+}
+
+.skunk-stripe {
+  fill: var(--stripe);
+  transition: fill 300ms var(--ease);
+}
+
+.skunk-tail,
+.skunk-body,
+.skunk-head,
+.skunk-arm,
+.skunk-pupils {
+  transition: transform 260ms var(--ease);
+}
+
+.skunk-tail {
+  transform-origin: 100px 176px;
+}
+
+.skunk-head {
+  transform-origin: 80px 112px;
+}
+
+.skunk-lids {
+  stroke: none;
+  transform: scaleY(0);
+  transform-origin: 80px 58px;
+  transition: transform 200ms var(--ease);
+  animation: skunk-blink 5.6s 2s infinite;
+}
+
+.skunk-smile {
+  fill: none;
+  stroke: #17161b;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.skunk-mouth,
+.skunk-flat,
+.skunk-gasp {
+  opacity: 0;
+}
+
+/* One mouth at a time. */
+.skunk:is([data-mood='ask'], [data-mood='oops']) .skunk-smile:not(.skunk-flat) {
+  opacity: 0;
+}
+
+.skunk[data-mood='ask'] .skunk-flat,
+.skunk[data-mood='oops'] .skunk-gasp {
+  opacity: 1;
+}
+
+.skunk-nose {
+  transform-origin: 80px 86px;
+}
+
+.skunk-cloud {
+  opacity: 0;
+  transform-origin: 168px 40px;
+}
+
+.skunk[data-mood='wait'] .skunk-lids {
+  transform: scaleY(0.42);
+  animation: none;
+}
+
+.skunk[data-mood='wait'] .skunk-tail {
+  transform: rotate(10deg);
+}
+
+.skunk[data-mood='watch'] .skunk-pupils {
+  transform: translate(-4px, -1px);
+}
+
+.skunk[data-mood='sniff'] .skunk-head {
+  transform: translate(-9px, 1px) rotate(-7deg);
+}
+
+.skunk[data-mood='sniff'] .skunk-pupils {
+  transform: translate(-4px, -2px);
+}
+
+.skunk[data-mood='sniff'] .skunk-arm-l {
+  transform: rotate(52deg);
+}
+
+.skunk[data-mood='sniff'] .skunk-nose {
+  animation: skunk-sniff 420ms ease-in-out infinite;
+}
+
+.skunk[data-mood='ask'] .skunk-head {
+  transform: rotate(8deg);
+}
+
+.skunk[data-mood='ask'] .skunk-arm-l {
+  transform: rotate(118deg);
+}
+
+.skunk[data-mood='ask'] .skunk-arm-r {
+  transform: rotate(-118deg);
+}
+
+.skunk[data-mood='sorted'] .skunk-mouth,
+.skunk[data-mood='wave'] .skunk-mouth {
+  opacity: 1;
+}
+
+.skunk[data-mood='sorted'] .skunk-pupils {
+  transform: translate(-3px, 4px);
+}
+
+.skunk[data-mood='sorted'] .skunk-arm-l {
+  transform: rotate(38deg);
+}
+
+.skunk[data-mood='sorted'] .skunk-tail {
+  transform: rotate(-5deg);
+}
+
+.skunk[data-mood='oops'] .skunk-arm-l {
+  transform: rotate(166deg);
+}
+
+.skunk[data-mood='oops'] .skunk-arm-r {
+  transform: rotate(-166deg);
+}
+
+.skunk[data-mood='oops'] .skunk-tail {
+  transform: rotate(14deg);
+}
+
+.skunk[data-mood='wave'] .skunk-arm-l {
+  transform: rotate(140deg);
+}
+
+/* Poked: skunks stamp their feet as a warning before they spray. */
+.skunk[data-puff] .skunk-body {
+  animation: skunk-stamp 180ms ease-in-out 3;
+}
+
+.skunk[data-puff] .skunk-tail {
+  transform: rotate(-9deg) scaleY(1.05);
+}
+
+.skunk[data-puff] .skunk-cloud {
+  animation: skunk-cloud 640ms 420ms var(--ease) both;
+}
+
+@keyframes skunk-blink {
+  0%,
+  96%,
+  100% {
+    transform: scaleY(0);
+  }
+  98% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes skunk-sniff {
+  50% {
+    transform: translateY(-2px) scale(1.12, 0.92);
+  }
+}
+
+@keyframes skunk-stamp {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes skunk-cloud {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  35% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(4px, -14px) scale(1.25);
+  }
+}
+
+/* On the TV: standing on the lower edge of the screen, beside the scan square. */
+.tv-skunk {
+  position: absolute;
+  z-index: 4;
+  right: 2%;
+  bottom: 0;
+  width: 16%;
 }
 
 /* ---------- Dispatch panel ---------- */
@@ -1169,6 +1398,20 @@ select {
   font-size: 32px;
   line-height: 36px;
   text-wrap: balance;
+}
+
+.guide-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 20px;
+}
+
+.guide-head p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-2);
 }
 
 .guide-steps {
@@ -1758,6 +2001,14 @@ html:has(.drawer[open]) {
 
   .tv-foot {
     gap: 8px;
+    padding-inline: 0;
+  }
+
+  .tv-skunk {
+    position: static;
+    flex: 0 1 60px;
+    min-width: 0;
+    align-self: flex-end;
   }
 
   .tv-tip {
@@ -1812,10 +2063,47 @@ html:has(.drawer[open]) {
   }
 }
 
+/* The narrowest phones: nothing may push the page sideways. */
+@media (max-width: 360px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topbar-meta,
+  .tv-lamp {
+    display: none;
+  }
+
+  .tv-controls,
+  .field {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .tv-controls .btn {
+    flex: none;
+  }
+
+  .field .select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tv-skunk {
+    flex-shrink: 0;
+    width: 48px;
+    flex-basis: 48px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 1ms !important;
+  }
+
+  .skunk * {
+    animation: none !important;
   }
 }
